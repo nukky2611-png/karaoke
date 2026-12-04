@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ร้องสด คาราโอเกะ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0914; --panel:#15122b; --panel2:#1c1838; --line:#2d2856; --text:#eeedff; --muted:#9b97c9;
+  --pink:#ff3ea5; --cyan:#22e4ff; --yellow:#ffd23f; --green:#3dff9a; --red:#ff4d6d;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:
+    radial-gradient(1100px 600px at 15% -10%, #2b0f52 0%, transparent 60%),
+    radial-gradient(900px 520px at 110% 0%, #06324a 0%, transparent 55%),
+    var(--bg);
+  color:var(--text); font-family:'Kanit',system-ui,sans-serif; min-height:100vh; font-weight:300;
+}
+button,select,input{font-family:inherit}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1440px;margin:0 auto;flex-wrap:wrap}
+.logo{font-weight:700;font-size:24px;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
+.logo .mic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--pink),#8a3cff);box-shadow:0 0 22px #ff3ea566}
+.logo span.neon{background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.pill{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:999px;background:#120f24}
+.pill b{color:var(--green);font-weight:500}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:0 20px 24px;max-width:1440px;margin:0 auto}
+@media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);padding:0 16px 24px}}
+.col{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card{background:linear-gradient(180deg,var(--panel),#100d22);border:1px solid var(--line);border-radius:18px;padding:16px}
+.card h2{margin:0 0 12px;font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h2 small{font-weight:300;color:var(--muted);font-size:12px;margin-left:auto}
+
+/* stage */
+.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid #000}
+.stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
+.stage video{object-fit:contain;display:none}
+.stage.is-video video{display:block}
+.stage.is-video canvas{display:none}
+.placeholder{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--muted);padding:20px;pointer-events:none}
+.placeholder .big{font-size:22px;color:var(--text);font-weight:500;margin-bottom:6px}
+.stage.has-track .placeholder{display:none}
+.stage.drag{outline:3px dashed var(--cyan);outline-offset:-10px}
+.lyrics{position:absolute;left:0;right:0;bottom:6%;text-align:center;padding:0 4%;pointer-events:none;display:none}
+.lyrics.on{display:block}
+.ly-cur{font-size:clamp(20px,3.6vw,44px);font-weight:600;line-height:1.25;
+  background:linear-gradient(90deg,var(--yellow) var(--p,0%),#ffffff var(--p,0%));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 6px #000)}
+.ly-next{font-size:clamp(14px,2.2vw,26px);color:#d9d6ff;opacity:.75;margin-top:6px;filter:drop-shadow(0 2px 2px #000)}
+.now{display:flex;align-items:center;gap:10px;margin:12px 2px 4px;min-width:0}
+.now .title{font-weight:500;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.now .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);flex:none}
+.transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.seek{display:flex;align-items:center;gap:10px;flex:1;min-width:220px}
+.time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:44px;text-align:center}
+
+/* buttons */
+.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:12px;padding:9px 14px;cursor:pointer;font-size:14px;transition:.15s;display:inline-flex;align-items:center;gap:6px;justify-content:center}
+.btn:hover{border-color:#4a438a;background:#251f4a}
+.btn.primary{background:linear-gradient(135deg,var(--pink),#9b3cff);border-color:transparent;font-weight:500}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.round{width:46px;height:46px;border-radius:50%;padding:0;font-size:18px}
+.btn.play{width:58px;height:58px;font-size:22px}
+.btn.on{background:linear-gradient(135deg,#0fb37a,#11d3c8);border-color:transparent;color:#03140f;font-weight:600}
+.btn.rec.on{background:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ff4d6d33}}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* sliders */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:6px;background:#2a2550;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #ff3ea555;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px #ff3ea555}
+.ctl{margin:10px 0}
+.ctl label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
+.ctl output{color:var(--text);font-variant-numeric:tabular-nums}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 12px}
+.sub{font-size:12px;letter-spacing:.5px;color:var(--cyan);margin:14px 0 2px;font-weight:500;text-transform:uppercase}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}
+
+/* key panel */
+.keybox{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center}
+.keyval{text-align:center}
+.keyval .num{font-size:52px;font-weight:700;line-height:1;background:linear-gradient(90deg,var(--yellow),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;font-variant-numeric:tabular-nums}
+.keyval .lbl{font-size:12px;color:var(--muted)}
+.keybtn{width:64px;height:64px;border-radius:18px;font-size:24px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:#191534;color:var(--text);padding:6px 12px;border-radius:999px;cursor:pointer;font-size:13px}
+.chip:hover{border-color:var(--pink)}
+.chip.active{background:linear-gradient(135deg,var(--pink),#9b3cff);border-color:transparent}
+.toggle{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;user-select:none}
+.toggle input{display:none}
+.toggle .sw{width:42px;height:24px;border-radius:999px;background:#2a2550;position:relative;transition:.2s;flex:none}
+.toggle .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.toggle input:checked + .sw{background:var(--green)}
+.toggle input:checked + .sw::after{left:21px}
+
+/* meter */
+.meter{height:12px;border-radius:6px;background:#1a1636;overflow:hidden;position:relative;border:1px solid var(--line)}
+.meter .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--green),var(--yellow) 70%,var(--red));transition:width .05s}
+.meter .clip{position:absolute;right:4px;top:-1px;font-size:9px;color:var(--red);display:none}
+select{width:100%;background:#191534;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px}
+
+/* playlist */
+.plist{list-style:none;margin:10px 0 0;padding:0;max-height:300px;overflow:auto}
+.plist li{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer;font-size:14px}
+.plist li:hover{background:#1e1a3d}
+.plist li.cur{background:linear-gradient(90deg,#ff3ea533,transparent);color:#fff}
+.plist li .n{color:var(--muted);width:20px;text-align:right;font-variant-numeric:tabular-nums}
+.plist li .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist li .x{color:var(--muted);border:0;background:none;cursor:pointer;font-size:16px}
+.plist li .ly{font-size:10px;color:var(--cyan);border:1px solid #22e4ff55;border-radius:6px;padding:0 5px}
+.empty{color:var(--muted);font-size:13px;padding:10px 4px}
+.sheet{white-space:pre-wrap;line-height:1.9;font-size:16px;max-height:340px;overflow:auto;color:#dcd9ff}
+.recs{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+.recs .item{background:#191534;border:1px solid var(--line);border-radius:12px;padding:10px}
+.recs audio{width:100%;height:36px;margin-top:6px}
+.recs a{color:var(--cyan);font-size:13px}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:11px;color:var(--text);margin:0 2px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#241f48;border:1px solid #4a438a;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw;font-size:14px}
+.toast.show{opacity:1;transform:translateX(-50%)}
+/* youtube */
+.ytwrap{position:absolute;inset:0;display:none;background:#000}
+.ytwrap iframe,.ytwrap #ytHost{position:absolute;inset:0;width:100%;height:100%;border:0}
+.stage.is-yt .ytwrap{display:block}
+.stage.is-yt canvas,.stage.is-yt video{display:none}
+.lyrics{z-index:2}
+input[type=text],input[type=password]{background:#191534;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:15px;outline:none;min-width:0}
+input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
+.ytres{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:12px;max-height:520px;overflow:auto}
+.ytres .it{background:#191534;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.ytres img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;background:#000;cursor:pointer}
+.ytres .meta{padding:8px 10px;flex:1;display:flex;flex-direction:column;gap:6px}
+.ytres .tt{font-size:13.5px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ytres .ch{font-size:11.5px;color:var(--muted)}
+.ytres .acts{display:flex;gap:6px;margin-top:auto}
+.ytres .acts .btn{padding:6px 10px;font-size:12.5px;flex:1}
+.keyset{margin-top:12px;background:#120f26;border:1px dashed var(--line);border-radius:12px;padding:12px}
+.keyset ol{margin:6px 0 10px;padding-left:20px;font-size:12.5px;color:var(--muted);line-height:1.7}
+.keyset a,.card h2 a{color:var(--cyan)}
+#keyCard.locked .keybox,#keyCard.locked #keySlider,#keyCard.locked #keyQuick,#keyCard.locked #vocalWrap{opacity:.35;pointer-events:none}
+.banner{max-width:1400px;margin:0 auto 14px;padding:0 20px}
+.warn{background:#2a1530;border:1px solid #5a2a55;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#ffc9e6;line-height:1.6}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="mic">🎤</div><span>ร้องสด <span class="neon">KARAOKE</span></span></div>
+  <div class="pill" id="status">ระบบเสียง: <b>ยังไม่เริ่ม</b> — กดเล่นเพลงหรือเปิดไมค์</div>
+</header>
+<div class="banner" id="fileWarn" style="display:none"><div class="warn" style="font-size:14px">⚠️ ตอนนี้เปิดแอปแบบไฟล์ — เบราว์เซอร์จะ<b>บล็อกไมค์และ YouTube</b> ให้ปิดหน้านี้ แล้วดับเบิลคลิกไฟล์ <b>“เปิดคาราโอเกะ.bat”</b> ในโฟลเดอร์ Karaoke App แทน</div></div>
+<div class="banner" id="gasWarn" style="display:none"><div class="warn" style="font-size:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:220px">🎙️ หน้านี้อยู่ในกรอบของ Google ซึ่ง<b>บล็อกไมโครโฟน</b> — กดปุ่มเพื่อเปิดแอปในหน้าต่างใหม่ที่ใช้ไมค์ได้ (เปิดหน้านี้ค้างไว้ด้วย เพื่อให้ค้นหา YouTube ได้)</span><button class="btn primary" id="btnPopout">🎤 เปิดหน้าต่างที่ใช้ไมค์ได้</button></div></div>
+
+<div class="layout">
+  <!-- LEFT -->
+  <div class="col">
+    <div class="card">
+      <div class="stage" id="stage">
+        <canvas id="viz"></canvas>
+        <video id="player" playsinline></video>
+        <div class="ytwrap"><div id="ytHost"></div></div>
+        <div class="placeholder">
+          <div>
+            <div class="big">ลากไฟล์เพลง / วิดีโอคาราโอเกะ มาวางที่นี่</div>
+            <div>รองรับ MP3, WAV, M4A, OGG, MP4, WEBM + ไฟล์เนื้อเพลง .LRC</div>
+          </div>
+        </div>
+        <div class="lyrics" id="lyrics"><div class="ly-cur" id="lyCur"></div><div class="ly-next" id="lyNext"></div></div>
+      </div>
+      <div class="now"><span class="tag" id="trackTag">ว่าง</span><span class="title" id="trackTitle">ยังไม่ได้เลือกเพลง</span></div>
+      <div class="transport">
+        <button class="btn round" id="btnPrev" title="เพลงก่อนหน้า">⏮</button>
+        <button class="btn round play primary" id="btnPlay" title="เล่น/หยุด (Space)">▶</button>
+        <button class="btn round" id="btnNext" title="เพลงถัดไป">⏭</button>
+        <div class="seek">
+          <span class="time" id="tCur">0:00</span>
+          <input type="range" id="seek" min="0" max="1000" value="0">
+          <span class="time" id="tDur">0:00</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🔎 ค้นหาเพลงจาก YouTube <small><a href="#" id="ytKeyToggle">ตั้งค่า API Key</a></small></h2>
+      <form class="row" id="ytForm" autocomplete="off">
+        <input type="text" id="ytQuery" placeholder="พิมพ์ชื่อเพลง หรือวางลิงก์ YouTube" style="flex:1;min-width:180px">
+        <label class="toggle" title="เติมคำว่า คาราโอเกะ ให้อัตโนมัติ"><input type="checkbox" id="ytKaraoke" checked><span class="sw"></span>คาราโอเกะ</label>
+        <button class="btn primary" type="submit">ค้นหา</button>
+      </form>
+      <div class="keyset" id="ytKeyBox" style="display:none">
+        <b style="font-weight:500">การค้นหาต้องใช้ YouTube API Key (ฟรี)</b> — ถ้าไม่มี ก็ <i>วางลิงก์ YouTube</i> ในช่องด้านบนเพื่อเล่นได้เลย
+        <ol>
+          <li>เข้า <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud Console → YouTube Data API v3</a> แล้วกด <b>Enable</b></li>
+          <li>ไปที่ <a href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Credentials</a> → <b>Create credentials → API key</b></li>
+          <li>คัดลอก Key มาวางด้านล่าง แล้วกดบันทึก (ค้นหาได้ประมาณ 100 ครั้ง/วัน)</li>
+        </ol>
+        <div class="row"><input type="password" id="ytKey" placeholder="วาง API Key ที่นี่" style="flex:1;min-width:180px"><button class="btn" id="ytKeySave" type="button">บันทึก</button></div>
+      </div>
+      <div class="ytres" id="ytRes"></div>
+    </div>
+
+    <div class="card" id="keyCard">
+      <h2>🎼 ปรับคีย์เพลง <small>เปลี่ยนคีย์โดยความเร็วเพลงไม่เปลี่ยน</small></h2>
+      <div class="warn" id="ytKeyNote" style="display:none;margin-bottom:12px">📺 วิดีโอจาก YouTube <b>ปรับคีย์ / ตัดเสียงร้องไม่ได้</b> เพราะ YouTube ไม่อนุญาตให้แอปอื่นดึงเสียงไปประมวลผล (เอฟเฟกต์ไมค์ยังใช้ได้ปกติ) — ถ้าต้องการปรับคีย์ ให้ใช้ไฟล์เพลงในเครื่อง</div>
+      <div class="keybox">
+        <button class="btn keybtn" id="keyDown" title="ลดคีย์ (-)">♭</button>
+        <div class="keyval">
+          <div class="num" id="keyNum">0</div>
+          <div class="lbl" id="keyLbl">คีย์ต้นฉบับ</div>
+        </div>
+        <button class="btn keybtn" id="keyUp" title="เพิ่มคีย์ (+)">♯</button>
+      </div>
+      <div class="ctl"><input type="range" id="keySlider" min="-12" max="12" step="1" value="0"></div>
+      <div class="chips" id="keyQuick">
+        <button class="chip" data-key="0">ต้นฉบับ</button>
+        <button class="chip" data-key="-5">ชายร้องเพลงหญิง (−5)</button>
+        <button class="chip" data-key="5">หญิงร้องเพลงชาย (+5)</button>
+        <button class="chip" data-key="-2">ต่ำลงนิด (−2)</button>
+        <button class="chip" data-key="2">สูงขึ้นนิด (+2)</button>
+      </div>
+      <div class="grid2" style="margin-top:8px">
+        <div class="ctl"><label>ความเร็วเพลง <output id="tempoOut">100%</output></label><input type="range" id="tempo" min="0.7" max="1.3" step="0.05" value="1"></div>
+        <div class="ctl"><label>เสียงดนตรี <output id="musicVolOut">100%</output></label><input type="range" id="musicVol" min="0" max="1.5" step="0.01" value="1"></div>
+      </div>
+      <label class="toggle" id="vocalWrap"><input type="checkbox" id="vocalCut"><span class="sw"></span>ตัดเสียงร้องต้นฉบับ <span class="hint">(ได้ผลกับเพลงที่เสียงนักร้องอยู่ตรงกลาง)</span></label>
+    </div>
+
+    <div class="card" id="sheetCard" style="display:none">
+      <h2>📝 เนื้อเพลง</h2>
+      <div class="sheet" id="sheet"></div>
+    </div>
+
+    <div class="card">
+      <h2>📂 รายการเพลง <small id="plCount">0 เพลง</small></h2>
+      <div class="row">
+        <button class="btn primary" id="btnAdd">＋ เพิ่มเพลง / วิดีโอ</button>
+        <button class="btn" id="btnLrc">📝 ใส่เนื้อเพลง (.lrc / .txt)</button>
+      </div>
+      <input type="file" id="fileIn" multiple accept="audio/*,video/*,.mkv,.lrc,.txt" hidden>
+      <input type="file" id="lrcIn" accept=".lrc,.txt" hidden>
+      <ul class="plist" id="plist"></ul>
+      <p class="hint" style="margin:10px 0 0">ทริค: เลือกไฟล์เพลงพร้อมไฟล์ .lrc ที่ชื่อเดียวกัน (เช่น <i>เพลงA.mp3</i> + <i>เพลงA.lrc</i>) ระบบจะจับคู่เนื้อเพลงให้เอง<br>
+      ปุ่มลัด: <span class="kbd">Space</span> เล่น/หยุด · <span class="kbd">+</span>/<span class="kbd">−</span> ปรับคีย์ · <span class="kbd">M</span> ปิด/เปิดไมค์ · <span class="kbd">R</span> อัดเสียง</p>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col">
+    <div class="card">
+      <h2>🎙️ ไมโครโฟน <small id="latency"></small></h2>
+      <div class="row">
+        <button class="btn primary" id="btnMic" style="flex:1">เปิดไมค์</button>
+        <button class="btn" id="btnMute" disabled>🔇 ปิดเสียงไมค์</button>
+      </div>
+      <div class="ctl"><select id="micSelect" disabled><option>— เปิดไมค์ก่อนเพื่อเลือกอุปกรณ์ —</option></select></div>
+      <div class="ctl"><label>ระดับเสียงเข้า <output id="micDb">—</output></label><div class="meter"><div class="fill" id="meterFill"></div><span class="clip" id="clip">CLIP</span></div></div>
+      <div class="ctl"><label>ความดังไมค์ <output data-out="micVol"></output></label><input type="range" data-fx="micVol" min="0" max="2.5" step="0.01"></div>
+      <label class="toggle"><input type="checkbox" data-fx="noise"><span class="sw"></span>ลดเสียงรบกวนรอบข้าง</label>
+      <div class="warn" style="margin-top:12px">💡 ถ้ามีเสียงหอน (feedback) ให้ลดความดังไมค์ หันไมค์ออกจากลำโพง หรือใช้หูฟัง · ถ้าเสียงไมค์ดีเลย์ ลองใช้สายแทนบลูทูธ</div>
+    </div>
+
+    <div class="card">
+      <h2>✨ เอฟเฟกต์ไมค์</h2>
+      <div class="chips" id="presets"></div>
+
+      <div class="sub">Echo (เสียงสะท้อน)</div>
+      <div class="ctl"><label>ปริมาณ Echo <output data-out="echoMix"></output></label><input type="range" data-fx="echoMix" min="0" max="1" step="0.01"></div>
+      <div class="grid2">
+        <div class="ctl"><label>ระยะห่าง <output data-out="echoTime"></output></label><input type="range" data-fx="echoTime" min="0.05" max="0.8" step="0.01"></div>
+        <div class="ctl"><label>จำนวนสะท้อน <output data-out="echoFb"></output></label><input type="range" data-fx="echoFb" min="0" max="0.85" step="0.01"></div>
+      </div>
+
+      <div class="sub">Reverb (เสียงก้องห้อง)</div>
+      <div class="grid2">
+        <div class="ctl"><label>ปริมาณ Reverb <output data-out="revMix"></output></label><input type="range" data-fx="revMix" min="0" max="1" step="0.01"></div>
+        <div class="ctl"><label>ขนาดห้อง <output data-out="revSize"></output></label><input type="range" data-fx="revSize" min="0.3" max="6" step="0.1"></div>
+      </div>
+
+      <div class="sub">EQ (โทนเสียง)</div>
+      <div class="grid3">
+        <div class="ctl"><label>ทุ้ม <output data-out="bass"></output></label><input type="range" data-fx="bass" min="-12" max="12" step="1"></div>
+        <div class="ctl"><label>กลาง <output data-out="mid"></output></label><input type="range" data-fx="mid" min="-12" max="12" step="1"></div>
+        <div class="ctl"><label>แหลม <output data-out="treble"></output></label><input type="range" data-fx="treble" min="-12" max="12" step="1"></div>
+      </div>
+
+      <div class="sub">เปลี่ยนเสียง (Voice Changer)</div>
+      <div class="ctl"><label>ระดับเสียงร้อง <output data-out="voiceKey"></output></label><input type="range" data-fx="voiceKey" min="-12" max="12" step="1"></div>
+      <label class="toggle"><input type="checkbox" data-fx="comp"><span class="sw"></span>เกลาเสียงให้นุ่มสม่ำเสมอ (Compressor)</label>
+    </div>
+
+    <div class="card">
+      <h2>⏺️ อัดเสียงร้อง <small id="recTime"></small></h2>
+      <button class="btn rec" id="btnRec" style="width:100%">● เริ่มอัด (เสียงเพลง + เสียงร้องพร้อมเอฟเฟกต์)</button>
+      <div class="recs" id="recs"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- Pitch shifter (phase vocoder) running on the audio thread -->
+<script type="text/worklet" id="pitchWorklet">
+class PitchShifterProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors() {
+    return [{ name: 'pitch', defaultValue: 1, minValue: 0.25, maxValue: 4, automationRate: 'k-rate' }];
+  }
+  constructor() {
+    super();
+    const N = 2048;
+    this.N = N; this.half = N >> 1; this.osamp = 4; this.step = N / 4; this.lat = N - this.step;
+    this.win = new Float32Array(N);
+    for (let k = 0; k < N; k++) this.win[k] = 0.5 - 0.5 * Math.cos(2 * Math.PI * k / N);
+    this.cosT = new Float64Array(N / 2); this.sinT = new Float64Array(N / 2);
+    for (let k = 0; k < N / 2; k++) { this.cosT[k] = Math.cos(2 * Math.PI * k / N); this.sinT[k] = Math.sin(2 * Math.PI * k / N); }
+    this.rev = new Uint32Array(N);
+    const bits = Math.round(Math.log2(N));
+    for (let i = 0; i < N; i++) { let r = 0, x = i; for (let b = 0; b < bits; b++) { r = (r << 1) | (x & 1); x >>= 1; } this.rev[i] = r; }
+    this.re = new Float64Array(N); this.im = new Float64Array(N);
+    const H = this.half + 1;
+    this.mag = new Float64Array(H); this.ph = new Float64Array(H);
+    this.xr = new Float64Array(H); this.xi = new Float64Array(H);
+    this.peaks = new Int32Array(H);
+    this.expct = 2 * Math.PI * this.step / N;
+    // half-spectrum IFFT gives N/2 * x; Hann^2 at 75% overlap sums to 1.5
+    this.gain = 4 / (3 * N);
+    this.states = [];
+  }
+  newState() {
+    const N = this.N, H = this.half + 1;
+    return { inF: new Float32Array(N), outF: new Float32Array(N), acc: new Float64Array(N + this.step),
+             lastPh: new Float64Array(H), rot: new Float64Array(H), rotNew: new Float64Array(H), rover: this.lat };
+  }
+  fft(inv) {
+    const N = this.N, re = this.re, im = this.im, rev = this.rev, cs = this.cosT, sn = this.sinT;
+    for (let i = 0; i < N; i++) {
+      const j = rev[i];
+      if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; }
+    }
+    for (let size = 2; size <= N; size <<= 1) {
+      const h = size >> 1, tstep = N / size;
+      for (let i = 0; i < N; i += size) {
+        for (let j = 0, k = 0; j < h; j++, k += tstep) {
+          const wr = cs[k], wi = inv ? sn[k] : -sn[k];
+          const a = i + j, b = a + h;
+          const tr = re[b] * wr - im[b] * wi;
+          const ti = re[b] * wi + im[b] * wr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti;
+          re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+  }
+  // Peak-locked pitch shift (Laroche & Dolson): each spectral peak and its
+  // surrounding bins are moved together and phase-rotated, keeping the
+  // relative phases inside the peak intact (less "phasy" than per-bin shifting).
+  frame(st, ratio) {
+    const N = this.N, half = this.half, re = this.re, im = this.im, win = this.win;
+    const osamp = this.osamp, expct = this.expct, TWO_PI = 2 * Math.PI;
+    for (let k = 0; k < N; k++) { re[k] = st.inF[k] * win[k]; im[k] = 0; }
+    this.fft(false);
+    const mag = this.mag, ph = this.ph, xr = this.xr, xi = this.xi, peaks = this.peaks;
+    let maxMag = 0;
+    for (let k = 0; k <= half; k++) {
+      const r = re[k], i = im[k];
+      xr[k] = r; xi[k] = i;
+      const m = Math.sqrt(r * r + i * i);
+      mag[k] = m; ph[k] = Math.atan2(i, r);
+      if (m > maxMag) maxMag = m;
+    }
+    let np = 0;
+    const thr = maxMag * 1e-6;
+    for (let k = 1; k < half; k++) {
+      if (mag[k] > thr && mag[k] > mag[k - 1] && mag[k] >= mag[k + 1]) peaks[np++] = k;
+    }
+    re.fill(0); im.fill(0);
+    const rot = st.rot, rotNew = st.rotNew;
+    rotNew.fill(0);
+    for (let p = 0; p < np; p++) {
+      const kp = peaks[p];
+      const lo = p === 0 ? 0 : ((peaks[p - 1] + kp) >> 1) + 1;
+      const hi = p === np - 1 ? half : (kp + peaks[p + 1]) >> 1;
+      let d = ph[kp] - st.lastPh[kp] - kp * expct;
+      d -= TWO_PI * Math.round(d / TWO_PI);
+      const trueBin = kp + d * osamp / TWO_PI;
+      const shift = Math.round(trueBin * ratio) - kp;
+      let theta = rot[kp] + TWO_PI * trueBin * (ratio - 1) / osamp;
+      theta -= TWO_PI * Math.floor(theta / TWO_PI);
+      const c = Math.cos(theta), s = Math.sin(theta);
+      for (let k = lo; k <= hi; k++) {
+        rotNew[k] = theta;
+        const t = k + shift;
+        if (t < 0 || t > half) continue;
+        re[t] += xr[k] * c - xi[k] * s;
+        im[t] += xr[k] * s + xi[k] * c;
+      }
+    }
+    for (let k = 0; k <= half; k++) { st.lastPh[k] = ph[k]; rot[k] = rotNew[k]; }
+    this.fft(true);
+    const acc = st.acc, scale = this.gain;
+    for (let k = 0; k < N; k++) acc[k] += win[k] * re[k] * scale;
+    for (let k = 0; k < this.step; k++) st.outF[k] = acc[k];
+    acc.copyWithin(0, this.step);
+  }
+  process(inputs, outputs, parameters) {
+    const input = inputs[0], output = outputs[0];
+    if (!input || input.length === 0) return true;
+    const ratio = parameters.pitch[0];
+    const bypass = Math.abs(ratio - 1) < 1e-4;
+    const lat = this.lat, N = this.N;
+    for (let c = 0; c < output.length; c++) {
+      const inp = input[c] || input[0], out = output[c];
+      const st = this.states[c] || (this.states[c] = this.newState());
+      for (let i = 0; i < inp.length; i++) {
+        const x = inp[i];
+        st.inF[st.rover] = x;
+        out[i] = bypass ? x : st.outF[st.rover - lat];
+        if (++st.rover >= N) {
+          st.rover = lat;
+          if (!bypass) this.frame(st, ratio);
+          st.inF.copyWithin(0, this.step);
+        }
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('pitch-shifter', PitchShifterProcessor);
+</script>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const video = $('#player');
+video.preservesPitch = true; video.mozPreservesPitch = true; video.webkitPreservesPitch = true;
+
+/* ---------- state ---------- */
+const FX_DEFAULT = { micVol: 1, echoMix: 0.22, echoTime: 0.2, echoFb: 0.3, revMix: 0.3, revSize: 2.2,
+  bass: 0, mid: 1, treble: 2, voiceKey: 0, comp: true, noise: false };
+const PRESETS = {
+  'ดั้งเดิม (ไม่มีเอฟเฟกต์)': { echoMix: 0, revMix: 0, bass: 0, mid: 0, treble: 0, voiceKey: 0, comp: false },
+  'ห้องคาราโอเกะ': { echoMix: 0.22, echoTime: 0.2, echoFb: 0.3, revMix: 0.3, revSize: 2.2, bass: 0, mid: 1, treble: 2, voiceKey: 0, comp: true },
+  'สตูดิโอ': { echoMix: 0.05, echoTime: 0.12, echoFb: 0.1, revMix: 0.18, revSize: 1.2, bass: -1, mid: 2, treble: 3, voiceKey: 0, comp: true },
+  'ฮอลล์คอนเสิร์ต': { echoMix: 0.08, echoTime: 0.28, echoFb: 0.2, revMix: 0.55, revSize: 4.2, bass: 1, mid: 0, treble: 1, voiceKey: 0, comp: true },
+  'ก้องสะใจ': { echoMix: 0.45, echoTime: 0.33, echoFb: 0.5, revMix: 0.25, revSize: 2.5, bass: 1, mid: 0, treble: 2, voiceKey: 0, comp: true },
+  'วิทยุเก่า': { echoMix: 0, revMix: 0.08, revSize: 0.6, bass: -12, mid: 9, treble: -12, voiceKey: 0, comp: true },
+  'เสียงการ์ตูน': { voiceKey: 7, echoMix: 0.05, revMix: 0.15, revSize: 1.2 },
+  'เสียงยักษ์': { voiceKey: -6, echoMix: 0.1, revMix: 0.35, revSize: 3 },
+};
+const state = { key: 0, tempo: 1, musicVol: 1, vocalCut: false, fx: { ...FX_DEFAULT }, micMuted: false };
+try {
+  const saved = JSON.parse(localStorage.getItem('karaoke-settings') || 'null');
+  if (saved) { Object.assign(state.fx, saved.fx || {}); if (typeof saved.musicVol === 'number') state.musicVol = saved.musicVol; }
+} catch (e) {}
+function saveSettings() {
+  try { localStorage.setItem('karaoke-settings', JSON.stringify({ fx: state.fx, musicVol: state.musicVol })); } catch (e) {}
+}
+
+/* ---------- audio graph ---------- */
+let ctx = null, audioInit = null;
+const N = {};
+let micStream = null, micSrc = null;
+
+function ensureAudio() {
+  if (!audioInit) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    audioInit = (async () => {
+      // AudioWorklet is often blocked when the page is opened by double-click (file://).
+      // In that case run the same pitch-shifter code on a ScriptProcessor instead.
+      try {
+        if (!ctx.audioWorklet) throw new Error('AudioWorklet not available');
+        const src = $('#pitchWorklet').textContent;
+        const url = URL.createObjectURL(new Blob([src], { type: 'application/javascript' }));
+        await Promise.race([
+          ctx.audioWorklet.addModule(url),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('worklet load timeout')), 4000)),
+        ]);
+      } catch (e) {
+        console.warn('AudioWorklet unavailable, using fallback:', e);
+        useFallback = true;
+      }
+      try {
+        buildGraph();
+        applyAll();
+        updateStatus();
+      } catch (e) {
+        console.error(e);
+        toast('ระบบเอฟเฟกต์เริ่มไม่ได้ แต่ยังเล่นเพลงได้ตามปกติ');
+      }
+    })();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return audioInit;
+}
+
+function gain(v = 1) { const g = ctx.createGain(); g.gain.value = v; return g; }
+
+let useFallback = false, ShifterClass = null;
+function makeShifter(channels) {
+  if (!useFallback) {
+    return new AudioWorkletNode(ctx, 'pitch-shifter', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels] });
+  }
+  if (!ShifterClass) {
+    const src = $('#pitchWorklet').textContent;
+    ShifterClass = new Function('sampleRate', 'AudioWorkletProcessor', 'registerProcessor',
+      src + '\nreturn PitchShifterProcessor;')(ctx.sampleRate, class {}, () => {});
+  }
+  const proc = new ShifterClass();
+  const sp = ctx.createScriptProcessor(channels === 1 ? 1024 : 2048, channels, channels);
+  const pitch = { value: 1 };
+  sp.parameters = new Map([['pitch', pitch]]);
+  const params = { pitch: [1] };
+  sp.onaudioprocess = e => {
+    const ins = [], outs = [];
+    for (let c = 0; c < channels; c++) { ins.push(e.inputBuffer.getChannelData(c)); outs.push(e.outputBuffer.getChannelData(c)); }
+    params.pitch[0] = pitch.value;
+    proc.process([ins], [outs], params);
+  };
+  return sp;
+}
+
+function buildGraph() {
+  // master bus with a safety limiter
+  N.master = gain(1);
+  N.limiter = ctx.createDynamicsCompressor();
+  N.limiter.threshold.value = -2; N.limiter.knee.value = 0; N.limiter.ratio.value = 20;
+  N.limiter.attack.value = 0.002; N.limiter.release.value = 0.2;
+  N.master.connect(N.limiter);
+  N.limiter.connect(ctx.destination);
+  N.analyser = ctx.createAnalyser(); N.analyser.fftSize = 512; N.analyser.smoothingTimeConstant = 0.8;
+  N.limiter.connect(N.analyser);
+  N.recDest = ctx.createMediaStreamDestination();
+  N.limiter.connect(N.recDest);
+
+  // music: element -> pitch shift -> (normal | vocal cut) -> volume
+  N.media = ctx.createMediaElementSource(video);
+  N.musicShift = makeShifter(2);
+  N.media.connect(N.musicShift);
+  N.musicVol = gain(state.musicVol);
+  N.normal = gain(1);
+  N.cut = gain(0);
+  N.musicShift.connect(N.normal).connect(N.musicVol);
+  const split = ctx.createChannelSplitter(2);
+  N.musicShift.connect(split);
+  const sideL = gain(1), sideR = gain(-1);
+  split.connect(sideL, 0); split.connect(sideR, 1);
+  const side = ctx.createGain(); side.channelCount = 1; side.channelCountMode = 'explicit';
+  sideL.connect(side); sideR.connect(side);
+  side.connect(N.cut);
+  const bass = ctx.createBiquadFilter(); bass.type = 'lowpass'; bass.frequency.value = 150;
+  N.musicShift.connect(bass).connect(N.cut);
+  N.cut.connect(N.musicVol);
+  N.musicVol.connect(N.master);
+
+  // mic: in -> voice shift -> highpass -> EQ -> compressor -> dry + echo + reverb
+  N.micIn = gain(1); N.micIn.channelCount = 1; N.micIn.channelCountMode = 'explicit';
+  N.micAnalyser = ctx.createAnalyser(); N.micAnalyser.fftSize = 1024;
+  N.micIn.connect(N.micAnalyser);
+  N.voiceShift = makeShifter(1);
+  N.hp = ctx.createBiquadFilter(); N.hp.type = 'highpass'; N.hp.frequency.value = 85;
+  N.eqLow = ctx.createBiquadFilter(); N.eqLow.type = 'lowshelf'; N.eqLow.frequency.value = 180;
+  N.eqMid = ctx.createBiquadFilter(); N.eqMid.type = 'peaking'; N.eqMid.frequency.value = 1600; N.eqMid.Q.value = 0.8;
+  N.eqHigh = ctx.createBiquadFilter(); N.eqHigh.type = 'highshelf'; N.eqHigh.frequency.value = 5500;
+  N.comp = ctx.createDynamicsCompressor();
+  N.comp.knee.value = 12; N.comp.attack.value = 0.005; N.comp.release.value = 0.18;
+  N.micPost = gain(1);
+  N.micIn.connect(N.voiceShift).connect(N.hp).connect(N.eqLow).connect(N.eqMid).connect(N.eqHigh).connect(N.comp).connect(N.micPost);
+
+  N.micBus = gain(1);
+  N.micPost.connect(N.micBus); // dry
+  N.delay = ctx.createDelay(2);
+  N.fbFilter = ctx.createBiquadFilter(); N.fbFilter.type = 'lowpass'; N.fbFilter.frequency.value = 3800;
+  N.fbGain = gain(0.3);
+  N.echoWet = gain(0);
+  N.micPost.connect(N.delay);
+  N.delay.connect(N.fbFilter).connect(N.fbGain).connect(N.delay);
+  N.delay.connect(N.echoWet).connect(N.micBus);
+  N.conv = ctx.createConvolver();
+  N.revWet = gain(0);
+  N.micPost.connect(N.conv).connect(N.revWet).connect(N.micBus);
+
+  N.micVol = gain(1);
+  N.micMute = gain(1);
+  N.micBus.connect(N.micVol).connect(N.micMute).connect(N.master);
+}
+
+let irSize = null, irTimer = null;
+function buildIR(seconds) {
+  const sr = ctx.sampleRate, len = Math.max(1, Math.floor(sr * seconds)), pre = Math.floor(sr * 0.012);
+  const ir = ctx.createBuffer(2, len + pre, sr);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      const env = Math.exp(-6.9 * i / len);
+      const fadeIn = Math.min(1, i / (sr * 0.004));
+      d[i + pre] = (Math.random() * 2 - 1) * env * fadeIn;
+    }
+  }
+  return ir;
+}
+
+function setP(param, v, tc = 0.03) { param.setTargetAtTime(v, ctx.currentTime, tc); }
+
+function applyFx() {
+  if (!N.master) return;
+  const f = state.fx;
+  setP(N.micVol.gain, f.micVol);
+  setP(N.micMute.gain, state.micMuted ? 0 : 1);
+  setP(N.echoWet.gain, f.echoMix * 0.9);
+  setP(N.delay.delayTime, f.echoTime, 0.08);
+  setP(N.fbGain.gain, f.echoFb);
+  setP(N.revWet.gain, f.revMix * 1.4);
+  N.eqLow.gain.value = f.bass; N.eqMid.gain.value = f.mid; N.eqHigh.gain.value = f.treble;
+  if (f.comp) { N.comp.threshold.value = -26; N.comp.ratio.value = 4; }
+  else { N.comp.threshold.value = 0; N.comp.ratio.value = 1; }
+  N.voiceShift.parameters.get('pitch').value = Math.pow(2, f.voiceKey / 12);
+  if (irSize !== f.revSize) {
+    clearTimeout(irTimer);
+    irTimer = setTimeout(() => { irSize = f.revSize; N.conv.buffer = buildIR(f.revSize); }, irSize === null ? 0 : 160);
+  }
+}
+function applyMusic() {
+  if (!N.master) return;
+  N.musicShift.parameters.get('pitch').value = Math.pow(2, state.key / 12);
+  setP(N.musicVol.gain, state.musicVol);
+  setP(N.normal.gain, state.vocalCut ? 0 : 1, 0.08);
+  setP(N.cut.gain, state.vocalCut ? 1 : 0, 0.08);
+}
+function applyAll() { applyFx(); applyMusic(); }
+
+function updateStatus() {
+  if (!ctx) return;
+  const lat = Math.round(((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000);
+  $('#status').innerHTML = 'ระบบเสียง: <b>พร้อม</b> · ' + ctx.sampleRate / 1000 + ' kHz' + (lat ? ' · หน่วงเอาต์พุต ~' + lat + ' ms' : '');
+}
+
+/* ---------- microphone ---------- */
+async function startMic() {
+  if (micBlockedByFrame()) {
+    if (IN_GAS) { $('#gasWarn').style.display = ''; popOut(); }
+    else toast('หน้านี้ถูกฝังอยู่ในเว็บอื่นที่บล็อกไมค์ — เปิดแอปโดยตรงแทน', 6000);
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('#fileWarn').style.display = '';
+    toast('เบราว์เซอร์บล็อกไมค์เพราะเปิดแอปแบบไฟล์ — ปิดหน้านี้แล้วเปิดด้วย “เปิดคาราโอเกะ.bat”', 7000);
+    return;
+  }
+  try {
+    await ensureAudio();
+    stopMic();
+    const devId = $('#micSelect').value;
+    const audio = { echoCancellation: false, autoGainControl: false, noiseSuppression: !!state.fx.noise, latency: 0, channelCount: 1 };
+    if (devId && devId.length > 5) audio.deviceId = { exact: devId };
+    micStream = await navigator.mediaDevices.getUserMedia({ audio });
+    micSrc = ctx.createMediaStreamSource(micStream);
+    micSrc.connect(N.micIn);
+    $('#btnMic').textContent = '● ไมค์ทำงานอยู่ (กดเพื่อปิด)';
+    $('#btnMic').classList.add('on'); $('#btnMic').classList.remove('primary');
+    $('#btnMute').disabled = false;
+    await listMics();
+    const track = micStream.getAudioTracks()[0];
+    if (track) $('#micSelect').value = track.getSettings().deviceId || $('#micSelect').value;
+    toast('เปิดไมค์แล้ว — ลองพูดดู 🎤');
+  } catch (e) {
+    console.error(e);
+    if (e.name === 'OverconstrainedError' && $('#micSelect').value) { $('#micSelect').value = ''; return startMic(); }
+    const why = {
+      NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วตั้ง “ไมโครโฟน” เป็น “อนุญาต” และเช็ค Windows: Settings › Privacy & security › Microphone ให้เปิดการเข้าถึงไมค์',
+      NotFoundError: 'ไม่พบไมโครโฟน — เสียบไมค์แล้วลองใหม่ (หรือเช็คใน Windows Sound settings)',
+      NotReadableError: 'ไมค์ถูกโปรแกรมอื่นใช้อยู่ (เช่น Zoom, Discord, LINE) — ปิดโปรแกรมนั้นแล้วลองใหม่',
+      SecurityError: 'เบราว์เซอร์บล็อกไมค์ — เปิดแอปด้วย “เปิดคาราโอเกะ.bat”',
+    }[e.name];
+    if (e.name === 'NotAllowedError' && IN_GAS && window.top !== window) $('#gasWarn').style.display = '';
+    toast('เปิดไมค์ไม่ได้: ' + (why || e.message), 9000);
+  }
+}
+function stopMic() {
+  if (micSrc) { try { micSrc.disconnect(); } catch (e) {} micSrc = null; }
+  if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+}
+async function listMics() {
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const sel = $('#micSelect'), cur = sel.value;
+  sel.innerHTML = '';
+  devs.forEach((d, i) => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || ('ไมโครโฟน ' + (i + 1)); sel.appendChild(o); });
+  if (devs.some(d => d.deviceId === cur)) sel.value = cur;
+  sel.disabled = false;
+}
+$('#btnMic').onclick = () => {
+  if (micStream) {
+    stopMic();
+    $('#btnMic').textContent = 'เปิดไมค์'; $('#btnMic').classList.remove('on'); $('#btnMic').classList.add('primary');
+    $('#btnMute').disabled = true;
+  } else startMic();
+};
+$('#micSelect').onchange = () => { if (micStream) startMic(); };
+function toggleMute() {
+  if (!micStream) return;
+  state.micMuted = !state.micMuted;
+  $('#btnMute').textContent = state.micMuted ? '🔈 เปิดเสียงไมค์' : '🔇 ปิดเสียงไมค์';
+  $('#btnMute').classList.toggle('on', state.micMuted);
+  applyFx();
+}
+$('#btnMute').onclick = toggleMute;
+
+/* ---------- FX controls ---------- */
+const fmt = {
+  micVol: v => Math.round(v * 100) + '%', echoMix: v => Math.round(v * 100) + '%', revMix: v => Math.round(v * 100) + '%',
+  echoTime: v => Math.round(v * 1000) + ' ms', echoFb: v => Math.round(v * 100) + '%', revSize: v => v.toFixed(1) + ' วิ',
+  bass: db, mid: db, treble: db, voiceKey: v => (v > 0 ? '+' : '') + v + (v === 0 ? ' (ปกติ)' : ' คีย์'),
+};
+function db(v) { return (v > 0 ? '+' : '') + v + ' dB'; }
+function syncFxUI() {
+  $$('[data-fx]').forEach(el => {
+    const k = el.dataset.fx;
+    if (el.type === 'checkbox') el.checked = !!state.fx[k]; else el.value = state.fx[k];
+  });
+  $$('[data-out]').forEach(o => { const k = o.dataset.out; o.textContent = fmt[k] ? fmt[k](state.fx[k]) : state.fx[k]; });
+}
+$$('[data-fx]').forEach(el => el.addEventListener('input', () => {
+  const k = el.dataset.fx;
+  state.fx[k] = el.type === 'checkbox' ? el.checked : parseFloat(el.value);
+  $$('#presets .chip').forEach(c => c.classList.remove('active'));
+  syncFxUI(); applyFx(); saveSettings();
+  if (k === 'noise' && micStream) startMic();
+}));
+Object.keys(PRESETS).forEach(name => {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.textContent = name;
+  b.onclick = () => {
+    Object.assign(state.fx, PRESETS[name]);
+    syncFxUI(); applyFx(); saveSettings();
+    $$('#presets .chip').forEach(c => c.classList.toggle('active', c === b));
+  };
+  $('#presets').appendChild(b);
+});
+syncFxUI();
+
+/* ---------- key / tempo / music ---------- */
+function setKey(k) {
+  state.key = Math.max(-12, Math.min(12, k));
+  $('#keyNum').textContent = (state.key > 0 ? '+' : '') + state.key;
+  $('#keyLbl').textContent = state.key === 0 ? 'คีย์ต้นฉบับ' : (state.key > 0 ? 'สูงขึ้น ' + state.key : 'ต่ำลง ' + (-state.key)) + ' ครึ่งเสียง';
+  $('#keySlider').value = state.key;
+  $$('#keyQuick .chip').forEach(c => c.classList.toggle('active', +c.dataset.key === state.key));
+  applyMusic();
+}
+$('#keyUp').onclick = () => setKey(state.key + 1);
+$('#keyDown').onclick = () => setKey(state.key - 1);
+$('#keySlider').oninput = e => setKey(+e.target.value);
+$$('#keyQuick .chip').forEach(c => c.onclick = () => setKey(+c.dataset.key));
+setKey(0);
+
+$('#tempo').oninput = e => {
+  state.tempo = +e.target.value;
+  video.playbackRate = video.defaultPlaybackRate = state.tempo;
+  applyYT();
+  $('#tempoOut').textContent = Math.round(state.tempo * 100) + '%';
+};
+$('#musicVol').value = state.musicVol;
+$('#musicVolOut').textContent = Math.round(state.musicVol * 100) + '%';
+$('#musicVol').oninput = e => {
+  state.musicVol = +e.target.value;
+  $('#musicVolOut').textContent = Math.round(state.musicVol * 100) + '%';
+  applyMusic(); applyYT(); saveSettings();
+};
+$('#vocalCut').onchange = e => { state.vocalCut = e.target.checked; applyMusic(); };
+
+/* ---------- YouTube ---------- */
+let yt = null, ytApi = null, ytState = -1;
+function isYT() { return current >= 0 && playlist[current] && playlist[current].type === 'yt'; }
+// one facade so transport / seek / lyrics work for both local files and YouTube
+const P = {
+  paused() { return isYT() ? !(ytState === 1 || ytState === 3) : video.paused; },
+  pause() { if (isYT()) { if (yt && yt.pauseVideo) yt.pauseVideo(); } else video.pause(); },
+  time() { return isYT() ? (yt && yt.getCurrentTime ? yt.getCurrentTime() || 0 : 0) : video.currentTime; },
+  duration() { return isYT() ? (yt && yt.getDuration ? yt.getDuration() || NaN : NaN) : video.duration; },
+  seek(t) { if (isYT()) { if (yt && yt.seekTo) yt.seekTo(t, true); } else video.currentTime = t; },
+};
+function loadYTApi() {
+  if (!ytApi) ytApi = new Promise((res, rej) => {
+    if (window.YT && YT.Player) return res();
+    window.onYouTubeIframeAPIReady = () => res();
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytApi = null; rej(new Error('โหลด YouTube ไม่ได้ — เช็คอินเทอร์เน็ต')); };
+    document.head.appendChild(s);
+  });
+  return ytApi;
+}
+function applyYT() {
+  if (!yt || !yt.setVolume) return;
+  yt.setVolume(Math.round(Math.min(1, state.musicVol) * 100));
+  yt.setPlaybackRate(state.tempo);
+}
+async function playYT(id) {
+  await loadYTApi();
+  if (yt && yt.loadVideoById) { yt.loadVideoById(id); applyYT(); return; }
+  if (yt) { yt.__pending = id; return; } // still initialising
+  const vars = { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 };
+  if (location.protocol.startsWith('http')) vars.origin = location.origin;
+  yt = new YT.Player('ytHost', {
+    videoId: id, playerVars: vars,
+    events: {
+      onReady: () => { applyYT(); if (yt.__pending) { yt.loadVideoById(yt.__pending); yt.__pending = null; } else yt.playVideo(); },
+      onStateChange: e => {
+        ytState = e.data;
+        if (!isYT()) return;
+        $('#btnPlay').textContent = (e.data === 1 || e.data === 3) ? '⏸' : '▶';
+        if (e.data === 1) {
+          const tr = playlist[current], d = yt.getVideoData && yt.getVideoData();
+          if (tr && tr.fromLink && d && d.title) { tr.name = d.title; tr.fromLink = false; $('#trackTitle').textContent = d.title; renderPlaylist(); }
+          applyYT();
+        }
+        if (e.data === 0 && current < playlist.length - 1) loadTrack(current + 1, true);
+      },
+      onError: e => {
+        const msg = { 2: 'ลิงก์วิดีโอไม่ถูกต้อง', 5: 'เล่นวิดีโอนี้ไม่ได้', 100: 'ไม่พบวิดีโอนี้ (อาจถูกลบหรือตั้งเป็นส่วนตัว)',
+          101: 'เจ้าของคลิปไม่อนุญาตให้เล่นนอก YouTube — ลองเลือกคลิปอื่น', 150: 'เจ้าของคลิปไม่อนุญาตให้เล่นนอก YouTube — ลองเลือกคลิปอื่น',
+          153: 'YouTube ไม่ยอมเล่นเมื่อเปิดแบบไฟล์ — เปิดแอปด้วย “เปิดคาราโอเกะ.bat”' }[e.data];
+        toast('📺 ' + (msg || 'YouTube error ' + e.data));
+        if (location.protocol === 'file:') $('#fileWarn').style.display = '';
+      },
+    },
+  });
+}
+function parseYTId(s) {
+  const m = s.trim().match(/(?:youtube\.com\/(?:watch\?[^#\s]*?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([\w-]{11})/i);
+  return m ? m[1] : null;
+}
+function decodeHtml(s) { const ta = document.createElement('textarea'); ta.innerHTML = s; return ta.value; }
+function getYTKey() { try { return localStorage.getItem('karaoke-ytkey') || ''; } catch (e) { return ''; } }
+function addYT(item, playNow) {
+  playlist.push({ type: 'yt', id: item.id, name: item.title, fromLink: !!item.fromLink, lyrics: null });
+  renderPlaylist();
+  if (playNow) loadTrack(playlist.length - 1, true);
+  else toast('เพิ่มเข้าคิวแล้ว: ' + item.title);
+}
+async function ytSearch(q) {
+  q = q.trim();
+  if (!q) return;
+  const id = parseYTId(q);
+  if (id) { addYT({ id, title: 'YouTube ' + id, fromLink: true }, true); $('#ytQuery').value = ''; return; }
+  const key = getYTKey();
+  if (!IN_GAS && !SEARCH_API && !key) { $('#ytKeyBox').style.display = ''; toast('ใส่ YouTube API Key ก่อน หรือวางลิงก์ YouTube เพื่อเล่นทันที'); return; }
+  const query = $('#ytKaraoke').checked && !/karaoke|คาราโอเกะ/i.test(q) ? q + ' คาราโอเกะ' : q;
+  const box = $('#ytRes');
+  box.innerHTML = '<div class="empty">กำลังค้นหา…</div>';
+  const showErr = msg => { box.innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = '⚠️ ' + msg; box.appendChild(d); };
+  let items;
+  try {
+    items = IN_GAS ? await gasSearch(query) : SEARCH_API ? await apiSearch(query) : await keySearch(query, key);
+  } catch (e) { showErr(e.message || 'ค้นหาไม่ได้ — เช็คอินเทอร์เน็ต'); return; }
+  box.innerHTML = '';
+  if (!items.length) { box.innerHTML = '<div class="empty">ไม่พบผลลัพธ์</div>'; return; }
+  {
+    for (const it of items) {
+      const v = { id: it.id, title: decodeHtml(it.title), ch: decodeHtml(it.ch), thumb: it.thumb };
+      const el = document.createElement('div'); el.className = 'it';
+      el.innerHTML = '<img alt="" loading="lazy"><div class="meta"><div class="tt"></div><div class="ch"></div><div class="acts"><button class="btn primary p">▶ เล่น</button><button class="btn q">＋ คิว</button></div></div>';
+      el.querySelector('img').src = v.thumb;
+      el.querySelector('.tt').textContent = v.title; el.querySelector('.tt').title = v.title;
+      el.querySelector('.ch').textContent = v.ch;
+      el.querySelector('img').onclick = el.querySelector('.p').onclick = () => addYT(v, true);
+      el.querySelector('.q').onclick = () => addYT(v, false);
+      box.appendChild(el);
+    }
+  }
+}
+// Inside Google Apps Script the server searches YouTube for us (no API key needed)
+// A pop-out window (opened to get the mic) borrows google.script from the window that opened it.
+const GAS = (() => {
+  try { if (window.google && google.script && google.script.run) return google.script; } catch (e) {}
+  try { if (window.opener && opener.google && opener.google.script && opener.google.script.run) return opener.google.script; } catch (e) {}
+  return null;
+})();
+const IN_GAS = !!GAS;
+// Outside Apps Script (GitHub Pages / local) search through the Apps Script web app's JSON API.
+const SEARCH_API = 'https://script.google.com/macros/s/AKfycbykMhuCO0-0Pr9ZANMHLnVSvHVy9DfmiC6x5RPjlffF1LqD4EF5Qz6XjUnxI9rdN2e7/exec';
+async function apiSearch(query) {
+  let j;
+  try { j = await (await fetch(SEARCH_API + '?q=' + encodeURIComponent(query))).json(); }
+  catch (e) { throw new Error('ค้นหาไม่ได้ — เช็คอินเทอร์เน็ต'); }
+  if (j.error) throw new Error(/quota/i.test(j.error) ? 'โควต้าค้นหาวันนี้หมดแล้ว (รีเซ็ตทุกวัน) — ระหว่างนี้วางลิงก์ YouTube แทนได้' : 'ค้นหาไม่ได้: ' + j.error);
+  return j.items || [];
+}
+
+// Apps Script serves the page inside an iframe whose permissions exclude the
+// microphone, so the mic only works in a separate top-level window.
+function micBlockedByFrame() {
+  try { return !!(document.featurePolicy && !document.featurePolicy.allowsFeature('microphone')); } catch (e) { return false; }
+}
+function popOut() {
+  const w = window.open('', '_blank'); // must open synchronously inside the click
+  if (!w) { toast('เบราว์เซอร์บล็อกหน้าต่างใหม่ — กดอนุญาต pop-up ให้เว็บนี้ แล้วลองใหม่', 7000); return; }
+  w.document.write('<!doctype html><meta charset="utf-8"><title>ร้องสด คาราโอเกะ</title><body style="margin:0;background:#0a0914;color:#eee;font-family:sans-serif;display:grid;place-items:center;height:100vh">กำลังเปิดคาราโอเกะ…</body>');
+  GAS.run
+    .withSuccessHandler(html => { w.document.open(); w.document.write(html); w.document.close(); })
+    .withFailureHandler(e => { w.close(); toast('เปิดหน้าต่างใหม่ไม่ได้: ' + ((e && e.message) || e)); })
+    .getAppHtml();
+}
+$('#btnPopout').onclick = popOut;
+if (IN_GAS && window.opener == null && micBlockedByFrame()) $('#gasWarn').style.display = '';
+
+function gasSearch(query) {
+  return new Promise((res, rej) => {
+    try {
+      GAS.run
+    .withSuccessHandler(r => res(r || []))
+    .withFailureHandler(e => {
+      const m = String((e && e.message) || e);
+      rej(new Error(/quota/i.test(m) ? 'โควต้าค้นหาวันนี้หมดแล้ว (รีเซ็ตทุกวัน) — ระหว่างนี้วางลิงก์ YouTube แทนได้' : 'ค้นหาไม่ได้: ' + m));
+    })
+    .searchYouTube(query);
+    } catch (e) {
+      rej(new Error('ค้นหาไม่ได้ — หน้าต่างหลักของแอปถูกปิดไปแล้ว ให้เปิดลิงก์แอปใหม่ (หรือวางลิงก์ YouTube แทน)'));
+    }
+  });
+}
+async function keySearch(query, key) {
+  let r, j;
+  try {
+    const params = new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '18', q: query, key });
+    r = await fetch('https://www.googleapis.com/youtube/v3/search?' + params);
+    j = await r.json();
+  } catch (e) { throw new Error('ค้นหาไม่ได้ — เช็คอินเทอร์เน็ต'); }
+  if (!r.ok) {
+    const reason = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+    throw new Error(reason === 'quotaExceeded' ? 'โควต้าค้นหาวันนี้หมดแล้ว (รีเซ็ตทุกวัน) — ระหว่างนี้วางลิงก์ YouTube แทนได้'
+      : (reason === 'keyInvalid' || r.status === 400) ? 'API Key ไม่ถูกต้อง — ตรวจสอบแล้วบันทึกใหม่'
+      : r.status === 403 ? 'API Key ใช้ไม่ได้ — ตรวจว่าเปิด YouTube Data API v3 แล้ว' : (j.error && j.error.message) || ('HTTP ' + r.status));
+  }
+  return (j.items || []).map(it => ({ id: it.id.videoId, title: it.snippet.title, ch: it.snippet.channelTitle,
+    thumb: (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url }));
+}
+$('#ytForm').onsubmit = e => { e.preventDefault(); ytSearch($('#ytQuery').value); };
+$('#ytKeyToggle').onclick = e => { e.preventDefault(); const b = $('#ytKeyBox'); b.style.display = b.style.display === 'none' ? '' : 'none'; };
+$('#ytKey').value = getYTKey();
+$('#ytKeySave').onclick = () => {
+  try { localStorage.setItem('karaoke-ytkey', $('#ytKey').value.trim()); } catch (e) {}
+  $('#ytKeyBox').style.display = 'none';
+  toast('บันทึก API Key แล้ว ✓ ลองค้นหาได้เลย');
+};
+if (IN_GAS || SEARCH_API) $('#ytKeyToggle').style.display = 'none';
+else if (!getYTKey()) $('#ytKeyBox').style.display = '';
+
+/* ---------- playlist ---------- */
+const playlist = [];
+let current = -1;
+const MEDIA_EXT = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'webm', 'mp4', 'm4v', 'mov', 'mkv'];
+const VIDEO_EXT = ['mp4', 'm4v', 'mov', 'mkv', 'webm'];
+const extOf = n => (n.split('.').pop() || '').toLowerCase();
+const baseOf = n => n.replace(/\.[^.]+$/, '');
+
+async function addFiles(files) {
+  const lyricFiles = [];
+  const startLen = playlist.length;
+  for (const f of files) {
+    const ext = extOf(f.name);
+    if (ext === 'lrc' || ext === 'txt') { lyricFiles.push(f); continue; }
+    if (!(f.type.startsWith('audio/') || f.type.startsWith('video/') || MEDIA_EXT.includes(ext))) continue;
+    playlist.push({ type: 'file', name: baseOf(f.name), url: URL.createObjectURL(f),
+      isVideo: f.type.startsWith('video/') || (VIDEO_EXT.includes(ext) && !f.type.startsWith('audio/')), lyrics: null });
+  }
+  for (const f of lyricFiles) {
+    const lyr = parseLyrics(await f.text());
+    let target = playlist.find(t => t.name.toLowerCase() === baseOf(f.name).toLowerCase());
+    if (!target) target = playlist[current] || playlist[playlist.length - 1];
+    if (target) target.lyrics = lyr;
+    else toast('เพิ่มไฟล์เพลงก่อน แล้วค่อยใส่เนื้อเพลง');
+  }
+  renderPlaylist();
+  if (current >= 0) refreshLyricsView();
+  if (playlist.length > startLen && (current === -1 || video.paused)) loadTrack(startLen, true);
+  else if (lyricFiles.length) toast('ใส่เนื้อเพลงแล้ว ✓');
+}
+
+function renderPlaylist() {
+  const ul = $('#plist');
+  ul.innerHTML = '';
+  if (!playlist.length) ul.innerHTML = '<li class="empty" style="cursor:default">ยังไม่มีเพลง — กด “เพิ่มเพลง” หรือ ลากไฟล์มาวาง</li>';
+  playlist.forEach((t, i) => {
+    const li = document.createElement('li');
+    if (i === current) li.className = 'cur';
+    li.innerHTML = '<span class="n"></span><span class="nm"></span>' + (t.lyrics ? '<span class="ly">เนื้อร้อง</span>' : '') + '<button class="x" title="ลบ">✕</button>';
+    li.querySelector('.n').textContent = i === current ? '♪' : i + 1;
+    li.querySelector('.nm').textContent = (t.type === 'yt' ? '📺 ' : t.isVideo ? '🎬 ' : '🎵 ') + t.name;
+    li.onclick = () => loadTrack(i, true);
+    li.querySelector('.x').onclick = ev => { ev.stopPropagation(); removeTrack(i); };
+    ul.appendChild(li);
+  });
+  $('#plCount').textContent = playlist.length + ' เพลง';
+}
+function removeTrack(i) {
+  const [t] = playlist.splice(i, 1);
+  if (i === current) {
+    video.pause(); video.removeAttribute('src'); video.load();
+    if (yt && yt.stopVideo) yt.stopVideo();
+    $('#keyCard').classList.remove('locked'); $('#ytKeyNote').style.display = 'none';
+    $('#btnPlay').textContent = '▶';
+    current = -1; $('#stage').classList.remove('has-track', 'is-video', 'is-yt');
+    $('#trackTitle').textContent = 'ยังไม่ได้เลือกเพลง'; $('#trackTag').textContent = 'ว่าง';
+    refreshLyricsView();
+  } else if (i < current) current--;
+  if (t.url) URL.revokeObjectURL(t.url);
+  renderPlaylist();
+}
+
+async function loadTrack(i, autoplay) {
+  if (i < 0 || i >= playlist.length) return;
+  current = i;
+  const t = playlist[i];
+  const ytMode = t.type === 'yt';
+  $('#stage').classList.add('has-track');
+  $('#stage').classList.toggle('is-yt', ytMode);
+  $('#stage').classList.toggle('is-video', !ytMode && t.isVideo);
+  $('#keyCard').classList.toggle('locked', ytMode);
+  $('#ytKeyNote').style.display = ytMode ? '' : 'none';
+  $('#trackTitle').textContent = t.name;
+  $('#trackTag').textContent = ytMode ? 'YouTube' : t.isVideo ? 'วิดีโอ' : 'เสียง';
+  $('#tDur').textContent = '0:00';
+  renderPlaylist();
+  refreshLyricsView();
+  if (ytMode) {
+    if (!video.paused) video.pause();
+    ensureAudio().catch(() => {}); // keep mic/recording engine ready
+    playYT(t.id).catch(e => toast(e.message));
+    return;
+  }
+  if (yt && yt.pauseVideo) yt.pauseVideo();
+  video.src = t.url;
+  video.defaultPlaybackRate = video.playbackRate = state.tempo;
+  if (autoplay) play();
+}
+async function play() {
+  if (current < 0) { if (playlist.length) return loadTrack(0, true); $('#fileIn').click(); return; }
+  if (isYT()) { if (yt && yt.playVideo) yt.playVideo(); else loadTrack(current, true); return; }
+  try { await ensureAudio(); } catch (e) { console.error(e); }
+  try { await video.play(); }
+  catch (e) {
+    if (e.name === 'NotAllowedError') toast('กดปุ่ม ▶ เพื่อเริ่มเล่นเพลง');
+    else if (e.name !== 'AbortError') toast('เล่นไฟล์นี้ไม่ได้: ' + e.message);
+  }
+}
+$('#btnPlay').onclick = () => (P.paused() ? play() : P.pause());
+$('#btnNext').onclick = () => { if (current < playlist.length - 1) loadTrack(current + 1, true); };
+$('#btnPrev').onclick = () => {
+  if (P.time() > 3 || current <= 0) P.seek(0); else loadTrack(current - 1, true);
+};
+video.addEventListener('play', () => { if (!isYT()) $('#btnPlay').textContent = '⏸'; });
+video.addEventListener('pause', () => { if (!isYT()) $('#btnPlay').textContent = '▶'; });
+video.addEventListener('ended', () => { if (!isYT() && current < playlist.length - 1) loadTrack(current + 1, true); });
+video.addEventListener('error', () => { if (current >= 0 && !isYT() && video.getAttribute('src')) toast('เบราว์เซอร์เปิดไฟล์นี้ไม่ได้ (ลองแปลงเป็น MP3 หรือ MP4)'); });
+video.addEventListener('loadedmetadata', () => { $('#tDur').textContent = fmtTime(video.duration); });
+
+let seeking = false;
+$('#seek').addEventListener('input', e => {
+  seeking = true;
+  const d = P.duration();
+  if (isFinite(d)) $('#tCur').textContent = fmtTime(d * e.target.value / 1000);
+});
+$('#seek').addEventListener('change', e => {
+  const d = P.duration();
+  if (isFinite(d)) P.seek(d * e.target.value / 1000);
+  seeking = false;
+});
+function fmtTime(s) { if (!isFinite(s)) return '0:00'; s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+
+$('#btnAdd').onclick = () => $('#fileIn').click();
+$('#fileIn').onchange = e => { addFiles(Array.from(e.target.files)); e.target.value = ''; };
+$('#btnLrc').onclick = () => { if (current < 0) return toast('เลือกเพลงก่อน แล้วค่อยใส่เนื้อเพลง'); $('#lrcIn').click(); };
+$('#lrcIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f || current < 0) return;
+  playlist[current].lyrics = parseLyrics(await f.text());
+  renderPlaylist(); refreshLyricsView();
+  toast(playlist[current].lyrics.synced ? 'ใส่เนื้อเพลงแบบวิ่งตามเพลงแล้ว ✓' : 'ใส่เนื้อเพลงแล้ว (ไม่มีเวลากำกับ จึงแสดงเป็นแผ่นเนื้อเพลง)');
+};
+
+// drag & drop anywhere
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; $('#stage').classList.add('drag'); });
+window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('#stage').classList.remove('drag'); } });
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0; $('#stage').classList.remove('drag');
+  if (e.dataTransfer.files.length) addFiles(Array.from(e.dataTransfer.files));
+});
+
+/* ---------- lyrics ---------- */
+function parseLyrics(text) {
+  let offset = 0;
+  const lines = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const off = raw.match(/^\s*\[offset:\s*([+-]?\d+)\s*\]/i);
+    if (off) { offset = +off[1] / 1000; continue; }
+    const tags = [...raw.matchAll(/\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]/g)];
+    if (!tags.length) continue;
+    const txt = raw.replace(/\[[^\]]*\]/g, '').replace(/<[^>]*>/g, '').trim();
+    for (const t of tags) lines.push({ t: +t[1] * 60 + parseFloat(t[2].replace(':', '.')), text: txt });
+  }
+  if (lines.length) {
+    lines.sort((a, b) => a.t - b.t);
+    lines.forEach(l => { l.t -= offset; });
+    return { synced: true, lines };
+  }
+  const plain = text.split(/\r?\n/).filter(l => !/^\s*\[[a-z]+:.*\]\s*$/i.test(l)).join('\n').trim();
+  return { synced: false, text: plain };
+}
+function refreshLyricsView() {
+  const L = current >= 0 ? playlist[current].lyrics : null;
+  $('#lyrics').classList.toggle('on', !!(L && L.synced));
+  $('#sheetCard').style.display = L && !L.synced ? '' : 'none';
+  if (L && !L.synced) $('#sheet').textContent = L.text;
+}
+let lyLast = { c: null, n: null };
+function updateLyrics(t) {
+  const L = current >= 0 ? playlist[current].lyrics : null;
+  if (!L || !L.synced) return;
+  const lines = L.lines;
+  let lo = 0, hi = lines.length - 1, idx = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (lines[m].t <= t) { idx = m; lo = m + 1; } else hi = m - 1; }
+  let cur, nxt, p = 0;
+  if (idx < 0) {
+    const wait = lines[0].t - t;
+    cur = wait <= 4 ? '● '.repeat(Math.max(1, Math.ceil(wait))).trim() : '♪';
+    nxt = lines[0].text;
+    p = 100;
+  } else {
+    const line = lines[idx], next = lines[idx + 1];
+    cur = line.text || '♪ ♪ ♪';
+    nxt = next ? next.text : '';
+    const end = next ? next.t : line.t + 5;
+    p = Math.min(100, Math.max(0, (t - line.t) / ((end - line.t) * 0.9) * 100));
+    if (!line.text) p = 0;
+  }
+  if (cur !== lyLast.c) { $('#lyCur').textContent = cur; lyLast.c = cur; }
+  if (nxt !== lyLast.n) { $('#lyNext').textContent = nxt; lyLast.n = nxt; }
+  $('#lyCur').style.setProperty('--p', p.toFixed(1) + '%');
+}
+
+/* ---------- recording ---------- */
+let rec = null, recChunks = [], recStart = 0;
+async function toggleRec() {
+  await ensureAudio();
+  if (rec && rec.state !== 'inactive') { rec.stop(); return; }
+  const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
+  try { rec = new MediaRecorder(N.recDest.stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : undefined); }
+  catch (e) { toast('เบราว์เซอร์นี้อัดเสียงไม่ได้'); return; }
+  recChunks = [];
+  rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
+  rec.onstop = () => {
+    const type = rec.mimeType || 'audio/webm';
+    const blob = new Blob(recChunks, { type });
+    const url = URL.createObjectURL(blob);
+    const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+    const song = current >= 0 ? playlist[current].name : 'karaoke';
+    const d = new Date();
+    const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
+    const item = document.createElement('div'); item.className = 'item';
+    item.innerHTML = '<div class="row" style="justify-content:space-between"><span class="nm"></span><a download>⬇ ดาวน์โหลด</a></div><audio controls></audio>';
+    item.querySelector('.nm').textContent = '🎤 ' + song + ' (' + fmtTime((Date.now() - recStart) / 1000) + ')';
+    item.querySelector('a').href = url; item.querySelector('a').download = song + '-' + stamp + '.' + ext;
+    item.querySelector('audio').src = url;
+    $('#recs').prepend(item);
+    $('#btnRec').classList.remove('on'); $('#btnRec').textContent = '● เริ่มอัด (เสียงเพลง + เสียงร้องพร้อมเอฟเฟกต์)';
+    $('#recTime').textContent = '';
+    toast('บันทึกเสียงเรียบร้อย ✓');
+  };
+  rec.start(1000);
+  recStart = Date.now();
+  if (isYT()) toast('เพลงจาก YouTube จะอัดได้เฉพาะเสียงร้อง (YouTube ไม่อนุญาตให้อัดเสียงเพลง)', 5000);
+  $('#btnRec').classList.add('on'); $('#btnRec').textContent = '■ หยุดอัด';
+}
+$('#btnRec').onclick = toggleRec;
+
+/* ---------- keyboard ---------- */
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input[type=text],textarea,select')) return;
+  if (e.code === 'Space') { e.preventDefault(); $('#btnPlay').click(); }
+  else if ((e.key === '+' || e.key === '=' || e.key === '-' || e.key === '_') && isYT()) toast('วิดีโอ YouTube ปรับคีย์ไม่ได้');
+  else if (e.key === '+' || e.key === '=') setKey(state.key + 1);
+  else if (e.key === '-' || e.key === '_') setKey(state.key - 1);
+  else if (e.key === 'm' || e.key === 'M') toggleMute();
+  else if (e.key === 'r' || e.key === 'R') toggleRec();
+});
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg, ms) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms || Math.max(2800, msg.length * 70));
+}
+if (location.protocol === 'file:') $('#fileWarn').style.display = '';
+
+/* ---------- render loop: seek, lyrics, meter, visualizer ---------- */
+const canvas = $('#viz'), g2 = canvas.getContext('2d');
+let freq = null, micBuf = null, peakHold = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const t = P.time(), dur = P.duration();
+  if (!seeking && isFinite(dur) && dur > 0) {
+    $('#seek').value = Math.round(t / dur * 1000);
+    $('#tCur').textContent = fmtTime(t);
+    const ds = fmtTime(dur);
+    if ($('#tDur').textContent !== ds) $('#tDur').textContent = ds;
+  }
+  updateLyrics(t);
+  if (rec && rec.state === 'recording') $('#recTime').textContent = '● ' + fmtTime((Date.now() - recStart) / 1000);
+
+  // mic meter
+  if (N.micAnalyser && micStream) {
+    micBuf = micBuf || new Float32Array(N.micAnalyser.fftSize);
+    N.micAnalyser.getFloatTimeDomainData(micBuf);
+    let sum = 0, pk = 0;
+    for (let i = 0; i < micBuf.length; i++) { const v = micBuf[i]; sum += v * v; if (Math.abs(v) > pk) pk = Math.abs(v); }
+    const dbv = 20 * Math.log10(Math.sqrt(sum / micBuf.length) + 1e-9);
+    const pct = Math.max(0, Math.min(100, (dbv + 60) / 60 * 100));
+    $('#meterFill').style.width = pct + '%';
+    $('#micDb').textContent = dbv < -90 ? '—' : Math.round(dbv) + ' dB';
+    if (pk > 0.98) peakHold = 60;
+    $('#clip').style.display = peakHold-- > 0 ? 'block' : 'none';
+  }
+
+  // visualizer (audio-only mode / idle)
+  if (!$('#stage').classList.contains('is-video')) {
+    const w = canvas.clientWidth * devicePixelRatio, h = canvas.clientHeight * devicePixelRatio;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    g2.clearRect(0, 0, w, h);
+    const bg = g2.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#120a2a'); bg.addColorStop(1, '#03161f');
+    g2.fillStyle = bg; g2.fillRect(0, 0, w, h);
+    const bars = 64;
+    if (N.analyser) { freq = freq || new Uint8Array(N.analyser.frequencyBinCount); N.analyser.getByteFrequencyData(freq); }
+    const grad = g2.createLinearGradient(0, h, 0, h * 0.2);
+    grad.addColorStop(0, '#ff3ea5'); grad.addColorStop(1, '#22e4ff');
+    g2.fillStyle = grad;
+    const bw = w / bars;
+    for (let i = 0; i < bars; i++) {
+      const v = freq ? freq[Math.floor(Math.pow(i / bars, 1.6) * freq.length * 0.7)] / 255 : 0;
+      const bh = Math.max(2 * devicePixelRatio, v * h * 0.55);
+      g2.globalAlpha = 0.85;
+      g2.fillRect(i * bw + bw * 0.15, h * 0.62 - bh / 2, bw * 0.7, bh);
+    }
+    g2.globalAlpha = 1;
+  }
+}
+requestAnimationFrame(loop);
+renderPlaylist();
+</script>
+</body>
+</html>
