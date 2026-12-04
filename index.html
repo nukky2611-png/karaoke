@@ -145,6 +145,20 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 .keyset ol{margin:6px 0 10px;padding-left:20px;font-size:12.5px;color:var(--muted);line-height:1.7}
 .keyset a,.card h2 a{color:var(--cyan)}
 #keyCard.locked .keybox,#keyCard.locked #keySlider,#keyCard.locked #keyQuick,#keyCard.locked #vocalWrap{opacity:.35;pointer-events:none}
+/* online room */
+.roomcode{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#120f26;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:10px;flex-wrap:wrap}
+.roomcode .code{font-size:30px;font-weight:700;letter-spacing:6px;color:var(--yellow);line-height:1.1}
+.nowsing{background:linear-gradient(90deg,#ff3ea533,transparent);border:1px solid #ff3ea544;border-radius:12px;padding:10px 12px;font-size:14px;margin:6px 0 8px;line-height:1.5}
+.nowsing .who{color:var(--yellow);font-weight:500}
+.rqueue{list-style:none;padding:0;margin:6px 0;max-height:260px;overflow:auto}
+.rqueue li{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:#191534;margin-bottom:6px;font-size:13.5px}
+.rqueue li.mine{border:1px solid #22e4ff55}
+.rqueue .n{color:var(--muted);width:18px;text-align:right;font-variant-numeric:tabular-nums}
+.rqueue .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rqueue .who{color:var(--cyan);font-size:12px;display:block}
+.rqueue .mini{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
+.rqueue .mini:hover{color:#fff}
+.chip.me{border-color:var(--cyan)}
 .banner{max-width:1400px;margin:0 auto 14px;padding:0 20px}
 .warn{background:#2a1530;border:1px solid #5a2a55;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#ffc9e6;line-height:1.6}
 </style>
@@ -236,7 +250,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
       <div class="sheet" id="sheet"></div>
     </div>
 
-    <div class="card">
+    <div class="card" id="plCard">
       <h2>📂 รายการเพลง <small id="plCount">0 เพลง</small></h2>
       <div class="row">
         <button class="btn primary" id="btnAdd">＋ เพิ่มเพลง / วิดีโอ</button>
@@ -252,6 +266,35 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 
   <!-- RIGHT -->
   <div class="col">
+    <div class="card" id="roomCard">
+      <h2>🏠 ห้องร้องเพลงออนไลน์ <small id="roomStatus">ร้องด้วยกันจากคนละที่</small></h2>
+      <div id="roomOut">
+        <div class="ctl"><label>ชื่อของคุณ</label><input type="text" id="roomName" maxlength="20" placeholder="เช่น นุ๊ก" style="width:100%"></div>
+        <button class="btn primary" id="btnCreateRoom" style="width:100%">＋ สร้างห้องใหม่</button>
+        <div class="row" style="margin-top:10px">
+          <input type="text" id="roomCode" placeholder="รหัสห้อง 5 ตัว" maxlength="5" style="flex:1;min-width:110px;text-transform:uppercase;letter-spacing:3px">
+          <button class="btn" id="btnJoinRoom">เข้าห้อง</button>
+        </div>
+        <p class="hint" style="margin:10px 0 0">ทุกคนในห้องจะเห็นวิดีโอเดียวกันพร้อมกัน ได้ยินเสียงคนที่กำลังร้อง และจองคิวร้องต่อกันได้ — สร้างห้องแล้วส่งลิงก์เชิญให้เพื่อน</p>
+      </div>
+      <div id="roomIn" style="display:none">
+        <div class="roomcode">
+          <div><div class="hint">รหัสห้อง</div><div class="code" id="roomCodeShow"></div></div>
+          <button class="btn" id="btnCopyInvite">🔗 คัดลอกลิงก์เชิญ</button>
+        </div>
+        <div class="sub">กำลังร้อง</div>
+        <div class="nowsing" id="roomNow"></div>
+        <div class="row"><button class="btn" id="btnRoomSkip">⏭ ข้ามเพลงนี้</button></div>
+        <div class="sub">คิวร้องเพลง <span class="hint" style="text-transform:none;letter-spacing:0">— ค้นหาเพลงแล้วกด ▶ เล่น หรือ ＋ คิว เพื่อจองคิว</span></div>
+        <ol class="rqueue" id="roomQueue"></ol>
+        <div class="sub">คนในห้อง</div>
+        <div class="chips" id="roomMembers"></div>
+        <div class="ctl" style="margin-top:12px"><label>ความดังเสียงคนร้อง <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
+        <div class="ctl"><label>ชดเชยดีเลย์ (ให้เสียงร้องตรงกับเพลง) <output id="compOut">300 ms</output></label><input type="range" id="comp" min="0" max="1500" step="50" value="300"></div>
+        <button class="btn" id="btnLeaveRoom" style="width:100%">🚪 ออกจากห้อง</button>
+      </div>
+    </div>
+
     <div class="card">
       <h2>🎙️ ไมโครโฟน <small id="latency"></small></h2>
       <div class="row">
@@ -586,6 +629,9 @@ function buildGraph() {
   N.micVol = gain(1);
   N.micMute = gain(1);
   N.micBus.connect(N.micVol).connect(N.micMute).connect(N.master);
+  // the processed voice (with effects) that is sent to everyone in an online room
+  N.voiceOut = ctx.createMediaStreamDestination();
+  N.micMute.connect(N.voiceOut);
 }
 
 let irSize = null, irTimer = null;
@@ -773,7 +819,10 @@ $('#vocalCut').onchange = e => { state.vocalCut = e.target.checked; applyMusic()
 
 /* ---------- YouTube ---------- */
 let yt = null, ytApi = null, ytState = -1;
-function isYT() { return current >= 0 && playlist[current] && playlist[current].type === 'yt'; }
+// online room state (see "online room" section); in a room the stage always shows the room's YouTube video
+const Room = { inRoom: false, isHost: false, code: '', peer: null, myId: '', conns: new Map(), hostConn: null,
+  offset: 0, s: null, lastEid: null, calls: new Map(), voices: new Map(), comp: 0.3, pongWait: null, lastSeek: 0, tick: 0 };
+function isYT() { return Room.inRoom || (current >= 0 && playlist[current] && playlist[current].type === 'yt'); }
 // one facade so transport / seek / lyrics work for both local files and YouTube
 const P = {
   paused() { return isYT() ? !(ytState === 1 || ytState === 3) : video.paused; },
@@ -817,7 +866,7 @@ async function playYT(id) {
           if (tr && tr.fromLink && d && d.title) { tr.name = d.title; tr.fromLink = false; $('#trackTitle').textContent = d.title; renderPlaylist(); }
           applyYT();
         }
-        if (e.data === 0 && current < playlist.length - 1) loadTrack(current + 1, true);
+        if (e.data === 0 && !Room.inRoom && current < playlist.length - 1) loadTrack(current + 1, true);
       },
       onError: e => {
         const msg = { 2: 'ลิงก์วิดีโอไม่ถูกต้อง', 5: 'เล่นวิดีโอนี้ไม่ได้', 100: 'ไม่พบวิดีโอนี้ (อาจถูกลบหรือตั้งเป็นส่วนตัว)',
@@ -825,6 +874,8 @@ async function playYT(id) {
           153: 'YouTube ไม่ยอมเล่นเมื่อเปิดแบบไฟล์ — เปิดแอปด้วย “เปิดคาราโอเกะ.bat”' }[e.data];
         toast('📺 ' + (msg || 'YouTube error ' + e.data));
         if (location.protocol === 'file:') $('#fileWarn').style.display = '';
+        // in a room an unplayable video would block the queue: the host moves on
+        if (Room.inRoom && Room.isHost && Room.s && Room.s.current) { const eid = Room.s.current.eid; setTimeout(() => { if (Room.s && Room.s.current && Room.s.current.eid === eid) hostNext(); }, 3000); }
       },
     },
   });
@@ -836,6 +887,11 @@ function parseYTId(s) {
 function decodeHtml(s) { const ta = document.createElement('textarea'); ta.innerHTML = s; return ta.value; }
 function getYTKey() { try { return localStorage.getItem('karaoke-ytkey') || ''; } catch (e) { return ''; } }
 function addYT(item, playNow) {
+  if (Room.inRoom) {
+    roomSend({ t: 'enqueue', videoId: item.id, title: item.title });
+    toast('🎤 จองคิวร้องแล้ว: ' + item.title);
+    return;
+  }
   playlist.push({ type: 'yt', id: item.id, name: item.title, fromLink: !!item.fromLink, lyrics: null });
   renderPlaylist();
   if (playNow) loadTrack(playlist.length - 1, true);
@@ -958,6 +1014,7 @@ const extOf = n => (n.split('.').pop() || '').toLowerCase();
 const baseOf = n => n.replace(/\.[^.]+$/, '');
 
 async function addFiles(files) {
+  if (Room.inRoom) return toast('ในห้องออนไลน์ใช้ได้เฉพาะเพลงจาก YouTube — ค้นหาแล้วกด ＋ คิว');
   const lyricFiles = [];
   const startLen = playlist.length;
   for (const f of files) {
@@ -1013,6 +1070,7 @@ function removeTrack(i) {
 
 async function loadTrack(i, autoplay) {
   if (i < 0 || i >= playlist.length) return;
+  if (Room.inRoom) return toast('ออกจากห้องออนไลน์ก่อน ถึงจะเล่นรายการเพลงในเครื่องได้');
   current = i;
   const t = playlist[i];
   const ytMode = t.type === 'yt';
@@ -1047,9 +1105,16 @@ async function play() {
     else if (e.name !== 'AbortError') toast('เล่นไฟล์นี้ไม่ได้: ' + e.message);
   }
 }
-$('#btnPlay').onclick = () => (P.paused() ? play() : P.pause());
-$('#btnNext').onclick = () => { if (current < playlist.length - 1) loadTrack(current + 1, true); };
+$('#btnPlay').onclick = () => {
+  if (Room.inRoom) return roomCtl(Room.s && Room.s.playing ? 'pause' : 'play');
+  P.paused() ? play() : P.pause();
+};
+$('#btnNext').onclick = () => {
+  if (Room.inRoom) return roomCtl('skip');
+  if (current < playlist.length - 1) loadTrack(current + 1, true);
+};
 $('#btnPrev').onclick = () => {
+  if (Room.inRoom) return roomCtl('seek', 0);
   if (P.time() > 3 || current <= 0) P.seek(0); else loadTrack(current - 1, true);
 };
 video.addEventListener('play', () => { if (!isYT()) $('#btnPlay').textContent = '⏸'; });
@@ -1066,7 +1131,10 @@ $('#seek').addEventListener('input', e => {
 });
 $('#seek').addEventListener('change', e => {
   const d = P.duration();
-  if (isFinite(d)) P.seek(d * e.target.value / 1000);
+  if (isFinite(d)) {
+    if (Room.inRoom) roomCtl('seek', d * e.target.value / 1000);
+    else P.seek(d * e.target.value / 1000);
+  }
   seeking = false;
 });
 function fmtTime(s) { if (!isFinite(s)) return '0:00'; s = Math.max(0, s); const m = Math.floor(s / 60); return m + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
@@ -1143,6 +1211,419 @@ function updateLyrics(t) {
   if (nxt !== lyLast.n) { $('#lyNext').textContent = nxt; lyLast.n = nxt; }
   $('#lyCur').style.setProperty('--p', p.toFixed(1) + '%');
 }
+
+/* ---------- online room ----------
+   Peer-to-peer (WebRTC via PeerJS). The host's browser keeps the room state
+   (members, queue, who sings, play clock) and sends it to everyone; every
+   browser plays the same YouTube video on that shared clock. The person whose
+   turn it is sends their mic (with effects) to everyone else. */
+const ROOM_PREFIX = 'rongsod-krk-';
+const PEER_OPTS = { debug: 1, config: { iceServers: [
+  { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+const ROOM_MAX = 12, QUEUE_MAX = 50;
+let peerJs = null;
+function loadPeerJs() {
+  if (!peerJs) peerJs = new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = () => res();
+    s.onerror = () => { peerJs = null; rej(new Error('โหลดระบบห้องออนไลน์ไม่ได้ — เช็คอินเทอร์เน็ต')); };
+    document.head.appendChild(s);
+  });
+  return peerJs;
+}
+function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)]; return c; }
+function openPeer(id) {
+  return new Promise((res, rej) => {
+    const p = id ? new Peer(id, PEER_OPTS) : new Peer(PEER_OPTS);
+    const to = setTimeout(() => { p.destroy(); rej(new Error('เชื่อมต่อเซิร์ฟเวอร์ห้องไม่ได้ (หมดเวลา)')); }, 15000);
+    const onErr = e => { clearTimeout(to); p.destroy(); rej(e); };
+    p.on('error', onErr);
+    p.on('open', () => { clearTimeout(to); p.off('error', onErr); res(p); });
+  });
+}
+function roomNow() { return Date.now() + Room.offset; }
+function roomTarget(s = Room.s) {
+  if (!s) return 0;
+  return s.playing ? s.basePos + Math.max(0, (roomNow() - s.baseAt) / 1000) : s.basePos;
+}
+function amSinger() { return !!(Room.s && Room.s.current && Room.s.current.by === Room.myId); }
+function canControl() { return Room.isHost || amSinger(); }
+function myName() {
+  const n = $('#roomName').value.trim().slice(0, 20);
+  if (!n) { toast('ใส่ชื่อของคุณก่อน'); $('#roomName').focus(); return ''; }
+  try { localStorage.setItem('karaoke-name', n); } catch (e) {}
+  return n;
+}
+function watchPeer(peer) {
+  peer.on('disconnected', () => { if (Room.peer === peer && !peer.destroyed) try { peer.reconnect(); } catch (e) {} });
+  peer.on('error', e => { if (Room.peer === peer) console.warn('peer', e.type, e); });
+  peer.on('call', onIncomingCall);
+}
+function roomBusy(on) { $('#btnCreateRoom').disabled = $('#btnJoinRoom').disabled = on; }
+
+/* --- host --- */
+async function createRoom() {
+  const name = myName(); if (!name) return;
+  roomBusy(true);
+  ensureAudio().catch(() => {});
+  try {
+    await loadPeerJs();
+    let peer = null, code = '';
+    for (let i = 0; i < 4 && !peer; i++) {
+      code = newCode();
+      try { peer = await openPeer(ROOM_PREFIX + code); }
+      catch (e) { if (e.type !== 'unavailable-id') throw e; }
+    }
+    if (!peer) throw new Error('สร้างห้องไม่ได้ ลองใหม่อีกครั้ง');
+    Object.assign(Room, { peer, myId: peer.id, code, isHost: true, offset: 0 });
+    Room.s = { members: [{ id: peer.id, name, host: true }], queue: [], current: null, playing: false, basePos: 0, baseAt: 0 };
+    watchPeer(peer);
+    peer.on('connection', hostAccept);
+    Room.inRoom = true;
+    enterRoomUI();
+    hostBroadcast();
+    toast('สร้างห้อง ' + code + ' แล้ว — กด “คัดลอกลิงก์เชิญ” ส่งให้เพื่อน', 5000);
+  } catch (e) { toast('สร้างห้องไม่ได้: ' + (e.message || e.type), 7000); }
+  roomBusy(false);
+}
+function hostAccept(conn) {
+  conn.on('open', () => Room.conns.set(conn.peer, conn));
+  conn.on('data', m => hostHandle(conn, m));
+  conn.on('close', () => hostDrop(conn.peer));
+  conn.on('error', () => hostDrop(conn.peer));
+}
+function hostHandle(conn, m) {
+  const s = Room.s, from = conn.peer;
+  if (!s || !m || typeof m !== 'object') return;
+  const member = s.members.find(x => x.id === from);
+  if (m.t === 'ping') return conn.send({ t: 'pong', c: m.c, h: Date.now() });
+  if (m.t === 'hello') {
+    if (!member) {
+      if (s.members.length >= ROOM_MAX) { conn.send({ t: 'full' }); setTimeout(() => conn.close(), 800); return; }
+      const name = String(m.name || '').trim().slice(0, 20) || 'แขก';
+      s.members.push({ id: from, name });
+      toast('👋 ' + name + ' เข้าห้องแล้ว');
+    }
+    return hostBroadcast();
+  }
+  if (!member) return;
+  if (m.t === 'enqueue') return hostEnqueue(member, m.videoId, m.title);
+  if (m.t === 'ctl' && (from === Room.myId || (s.current && s.current.by === from))) return hostCtl(m);
+  if (m.t === 'remove') {
+    const i = s.queue.findIndex(q => q.eid === m.eid);
+    if (i >= 0 && (from === Room.myId || s.queue[i].by === from)) { s.queue.splice(i, 1); hostBroadcast(); }
+    return;
+  }
+  if (m.t === 'move' && from === Room.myId) return hostMove(m.eid, m.dir);
+}
+function hostEnqueue(member, videoId, title) {
+  const s = Room.s;
+  if (typeof videoId !== 'string' || !/^[\w-]{11}$/.test(videoId)) return;
+  if (s.queue.length >= QUEUE_MAX) return;
+  s.queue.push({ eid: Math.random().toString(36).slice(2, 10), videoId, title: String(title || 'YouTube').slice(0, 150), by: member.id, byName: member.name });
+  if (!s.current) hostNext(); else hostBroadcast();
+}
+function hostNext() {
+  const s = Room.s; if (!s) return;
+  s.current = s.queue.shift() || null;
+  s.basePos = 0; s.baseAt = Date.now() + 3000; // 3 s for everyone to load the video
+  s.playing = !!s.current;
+  hostBroadcast();
+}
+function hostCtl(m) {
+  const s = Room.s, now = Date.now();
+  if (m.a === 'skip') return hostNext();
+  if (!s.current) return;
+  if (m.a === 'play' && !s.playing) { s.baseAt = now + 600; s.playing = true; }
+  else if (m.a === 'pause' && s.playing) { s.basePos = roomTarget(s); s.playing = false; }
+  else if (m.a === 'seek') { s.basePos = Math.max(0, +m.pos || 0); s.baseAt = now + 600; }
+  else return;
+  hostBroadcast();
+}
+function hostMove(eid, dir) {
+  const q = Room.s.queue, i = q.findIndex(x => x.eid === eid), j = i + (dir < 0 ? -1 : 1);
+  if (i < 0 || j < 0 || j >= q.length) return;
+  [q[i], q[j]] = [q[j], q[i]];
+  hostBroadcast();
+}
+function hostDrop(id) {
+  Room.conns.delete(id);
+  const s = Room.s; if (!s || !Room.isHost) return;
+  const m = s.members.find(x => x.id === id); if (!m) return;
+  s.members = s.members.filter(x => x.id !== id);
+  s.queue = s.queue.filter(x => x.by !== id);
+  toast('👋 ' + m.name + ' ออกจากห้อง');
+  if (s.current && s.current.by === id) hostNext(); else hostBroadcast();
+}
+function hostBroadcast() {
+  const s = Room.s; if (!s) return;
+  for (const c of Room.conns.values()) if (c.open) try { c.send({ t: 'state', s }); } catch (e) {}
+  onState(s);
+}
+function roomSend(m) {
+  if (Room.isHost) hostHandle({ peer: Room.myId, send() {} }, m);
+  else if (Room.hostConn && Room.hostConn.open) Room.hostConn.send(m);
+  else toast('ยังไม่ได้เชื่อมต่อกับห้อง');
+}
+function roomCtl(a, pos) {
+  if (!Room.s || !Room.s.current) return toast('ยังไม่มีเพลงในห้อง — ค้นหาเพลงแล้วกด ＋ คิว');
+  if (!canControl()) return toast('เฉพาะเจ้าของห้องหรือคนที่กำลังร้องเท่านั้นที่ควบคุมเพลงได้');
+  roomSend({ t: 'ctl', a, pos });
+}
+
+/* --- guest --- */
+async function joinRoom(code) {
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (code.length !== 5) return toast('ใส่รหัสห้อง 5 ตัว');
+  const name = myName(); if (!name) return;
+  roomBusy(true);
+  ensureAudio().catch(() => {});
+  let peer = null;
+  try {
+    await loadPeerJs();
+    peer = await openPeer(null);
+    const conn = peer.connect(ROOM_PREFIX + code, { reliable: true, serialization: 'json' });
+    await new Promise((res, rej) => {
+      const to = setTimeout(() => rej(new Error('เชื่อมต่อห้องไม่ได้ (หมดเวลา) — เครือข่ายนี้อาจบล็อกการเชื่อมต่อตรง ลองใช้เน็ตมือถือ')), 15000);
+      peer.on('error', e => { if (e.type === 'peer-unavailable') { clearTimeout(to); rej(new Error('ไม่พบห้อง ' + code + ' — เช็ครหัส หรือห้องอาจปิดไปแล้ว')); } });
+      conn.on('open', () => { clearTimeout(to); res(); });
+    });
+    Object.assign(Room, { peer, myId: peer.id, code, isHost: false, hostConn: conn });
+    watchPeer(peer);
+    conn.on('data', guestHandle);
+    conn.on('close', () => { if (Room.hostConn === conn) { toast('ห้องถูกปิดแล้ว (เจ้าของห้องออกไป)', 6000); leaveRoom(); } });
+    conn.send({ t: 'hello', name });
+    await clockSync();
+    Room.inRoom = true;
+    enterRoomUI();
+    if (Room.s) onState(Room.s);
+    toast('เข้าห้อง ' + code + ' แล้ว 🎉 ค้นหาเพลงแล้วกด ＋ คิว เพื่อจองคิวร้อง', 5000);
+  } catch (e) {
+    if (peer && Room.peer !== peer) peer.destroy();
+    toast(e.message || ('เข้าห้องไม่ได้: ' + e.type), 8000);
+  }
+  roomBusy(false);
+}
+function guestHandle(m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'pong') { const w = Room.pongWait; if (w && w.c === m.c) { Room.pongWait = null; w.res(m.h); } return; }
+  if (m.t === 'state' && m.s) { Room.s = m.s; if (Room.inRoom) onState(m.s); return; }
+  if (m.t === 'full') toast('ห้องเต็มแล้ว (สูงสุด ' + ROOM_MAX + ' คน)', 6000);
+}
+// estimate the difference between this clock and the host's clock (lowest round trip wins)
+async function clockSync() {
+  let best = null;
+  for (let i = 0; i < 6; i++) {
+    const c = Date.now();
+    const h = await new Promise(res => {
+      Room.pongWait = { c, res };
+      Room.hostConn.send({ t: 'ping', c });
+      setTimeout(() => res(null), 2000);
+    });
+    if (h == null) continue;
+    const rtt = Date.now() - c;
+    if (!best || rtt < best.rtt) best = { rtt, off: h - (c + rtt / 2) };
+  }
+  Room.pongWait = null;
+  if (best) Room.offset = best.off;
+}
+
+/* --- everyone --- */
+function onState(s) {
+  Room.s = s;
+  if (!Room.inRoom) return;
+  const cur = s.current, eid = cur ? cur.eid : null;
+  if (eid !== Room.lastEid) {
+    Room.lastEid = eid;
+    if (cur) {
+      $('#stage').classList.add('has-track', 'is-yt'); $('#stage').classList.remove('is-video');
+      $('#trackTitle').textContent = cur.title;
+      $('#trackTag').textContent = '🎤 ' + cur.byName;
+      $('#tDur').textContent = '0:00';
+      playYT(cur.videoId).catch(e => toast(e.message));
+      if (cur.by === Room.myId) {
+        toast('🎤 ถึงคิวคุณร้องแล้ว! เพลงจะเริ่มใน 3 วินาที', 5000);
+        if (!micStream) startMic();
+      }
+    } else {
+      if (yt && yt.stopVideo) yt.stopVideo();
+      $('#stage').classList.remove('has-track', 'is-yt', 'is-video');
+      $('#trackTitle').textContent = 'รอคิวร้องเพลง…';
+      $('#trackTag').textContent = 'ห้อง ' + Room.code;
+      $('#btnPlay').textContent = '▶';
+    }
+  }
+  renderRoom();
+  if (amSinger()) ensureAudio().then(updateVoiceCalls).catch(() => {}); else updateVoiceCalls();
+}
+// keep the local YouTube player on the room clock
+setInterval(() => {
+  if (!Room.inRoom || !Room.s) return;
+  if (++Room.tick % 10 === 0) updateVoiceCalls(); // retry calls that failed
+  const s = Room.s, cur = s.current;
+  if (!cur || !yt || !yt.getPlayerState || !yt.getVideoData) return;
+  const vd = yt.getVideoData();
+  if (!vd || vd.video_id !== cur.videoId) return;
+  const dur = yt.getDuration() || 0, target = roomTarget(s), st = yt.getPlayerState();
+  // the host moves the queue on when the song ends
+  if (Room.isHost && s.playing && dur > 5 && target > dur - 0.4 && roomNow() - s.baseAt > 5000) { hostNext(); return; }
+  const lag = amSinger() ? 0 : Room.comp; // listeners run a little behind so the singer's voice lines up
+  const started = s.playing && roomNow() >= s.baseAt;
+  const want = started ? target - lag : s.basePos;
+  if (st === 3) { if (!Room.bufSince) Room.bufSince = Date.now(); } else Room.bufSince = 0;
+  if (started && want >= 0) {
+    if (dur && want > dur - 0.5) return; // let it finish by itself
+    if (st !== 1 && st !== 3) { yt.seekTo(want, true); yt.playVideo(); Room.lastSeek = Date.now(); return; }
+    // the player sometimes stays "buffering" after a pause/seek until it is told to play again
+    if (st === 3 && Date.now() - Room.bufSince > 2500) { yt.seekTo(want + 0.3, true); yt.playVideo(); Room.bufSince = Date.now(); Room.lastSeek = Date.now(); return; }
+    const diff = (yt.getCurrentTime() || 0) - want;
+    if (st === 1 && Math.abs(diff) > 0.6 && Date.now() - Room.lastSeek > 2500) { yt.seekTo(want + 0.2, true); Room.lastSeek = Date.now(); }
+  } else {
+    if (st === 1) yt.pauseVideo();
+    const hold = Math.max(0, want);
+    if (Math.abs((yt.getCurrentTime() || 0) - hold) > 0.6) yt.seekTo(hold, true);
+  }
+}, 500);
+
+/* --- voice: the singer calls everyone with the processed mic --- */
+function updateVoiceCalls() {
+  if (!(Room.inRoom && amSinger() && N.voiceOut && Room.peer)) {
+    for (const c of Room.calls.values()) try { c.close(); } catch (e) {}
+    Room.calls.clear();
+    return;
+  }
+  const ids = Room.s.members.map(m => m.id).filter(id => id !== Room.myId);
+  for (const [id, c] of Room.calls) if (!ids.includes(id)) { try { c.close(); } catch (e) {} Room.calls.delete(id); }
+  for (const id of ids) {
+    if (Room.calls.has(id)) continue;
+    const call = Room.peer.call(id, N.voiceOut.stream);
+    if (!call) continue;
+    Room.calls.set(id, call);
+    const drop = () => { if (Room.calls.get(id) === call) Room.calls.delete(id); };
+    call.on('close', drop); call.on('error', drop);
+  }
+}
+function onIncomingCall(call) {
+  if (!Room.inRoom || !Room.s || !Room.s.members.some(m => m.id === call.peer)) { try { call.close(); } catch (e) {} return; }
+  call.answer(); // listen only
+  call.on('stream', stream => {
+    const old = Room.voices.get(call.peer);
+    if (old && old.call !== call) { try { old.call.close(); } catch (e) {} old.a.srcObject = null; }
+    const a = old && old.call === call ? old.a : new Audio();
+    a.autoplay = true; a.srcObject = stream; a.volume = +$('#voiceVol').value;
+    a.play().catch(() => toast('แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียงคนร้อง', 5000));
+    Room.voices.set(call.peer, { call, a });
+  });
+  call.on('close', () => {
+    const v = Room.voices.get(call.peer);
+    if (v && v.call === call) { v.a.srcObject = null; Room.voices.delete(call.peer); }
+  });
+}
+// browsers may block audio until the page is tapped: retry on any tap
+document.addEventListener('pointerdown', () => { for (const v of Room.voices.values()) if (v.a.paused) v.a.play().catch(() => {}); });
+
+/* --- room UI --- */
+function renderRoom() {
+  const s = Room.s; if (!s) return;
+  $('#roomCodeShow').textContent = Room.code;
+  $('#roomStatus').textContent = (Room.isHost ? 'คุณเป็นเจ้าของห้อง · ' : '') + s.members.length + ' คนในห้อง';
+  const now = $('#roomNow'); now.textContent = '';
+  if (s.current) {
+    const w = document.createElement('span'); w.className = 'who';
+    w.textContent = '🎤 ' + s.current.byName + (s.current.by === Room.myId ? ' (คุณ)' : '');
+    now.append(w, document.createElement('br'), s.current.title);
+  } else now.textContent = 'ยังไม่มีใครร้อง — ค้นหาเพลงแล้วกด ＋ คิว เพื่อจองคิว';
+  $('#btnRoomSkip').style.display = s.current && canControl() ? '' : 'none';
+
+  const ol = $('#roomQueue'); ol.textContent = '';
+  if (!s.queue.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'ยังไม่มีคิวต่อไป'; ol.appendChild(li); }
+  s.queue.forEach((q, i) => {
+    const li = document.createElement('li');
+    if (q.by === Room.myId) li.className = 'mine';
+    const n = document.createElement('span'); n.className = 'n'; n.textContent = i + 1;
+    const tt = document.createElement('div'); tt.className = 'tt'; tt.textContent = q.title; tt.title = q.title;
+    const who = document.createElement('span'); who.className = 'who'; who.textContent = '🎤 ' + q.byName + (q.by === Room.myId ? ' (คุณ)' : '');
+    tt.appendChild(who);
+    li.append(n, tt);
+    const btn = (txt, title, fn) => { const b = document.createElement('button'); b.className = 'mini'; b.textContent = txt; b.title = title; b.onclick = fn; li.appendChild(b); };
+    if (Room.isHost) {
+      if (i > 0) btn('▲', 'เลื่อนขึ้น', () => roomSend({ t: 'move', eid: q.eid, dir: -1 }));
+      if (i < s.queue.length - 1) btn('▼', 'เลื่อนลง', () => roomSend({ t: 'move', eid: q.eid, dir: 1 }));
+    }
+    if (Room.isHost || q.by === Room.myId) btn('✕', 'ลบออกจากคิว', () => roomSend({ t: 'remove', eid: q.eid }));
+    ol.appendChild(li);
+  });
+
+  const box = $('#roomMembers'); box.textContent = '';
+  for (const m of s.members) {
+    const c = document.createElement('span'); c.className = 'chip' + (m.id === Room.myId ? ' me' : ''); c.style.cursor = 'default';
+    c.textContent = (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + m.name + (m.id === Room.myId ? ' (คุณ)' : '');
+    box.appendChild(c);
+  }
+}
+function enterRoomUI() {
+  // leave local playback: the stage now follows the room
+  if (!video.paused) video.pause();
+  current = -1; renderPlaylist(); refreshLyricsView();
+  $('#roomOut').style.display = 'none'; $('#roomIn').style.display = '';
+  $('#plCard').style.display = 'none';
+  $('#keyCard').classList.add('locked'); $('#ytKeyNote').style.display = '';
+  $('#trackTitle').textContent = 'รอคิวร้องเพลง…'; $('#trackTag').textContent = 'ห้อง ' + Room.code;
+  try { history.replaceState(null, '', '?room=' + Room.code); } catch (e) {}
+  renderRoom();
+}
+function leaveRoom() {
+  for (const c of Room.calls.values()) try { c.close(); } catch (e) {}
+  for (const v of Room.voices.values()) { try { v.call.close(); } catch (e) {} v.a.srcObject = null; }
+  Room.calls.clear(); Room.voices.clear(); Room.conns.clear();
+  const p = Room.peer, wasIn = Room.inRoom;
+  Object.assign(Room, { inRoom: false, isHost: false, code: '', peer: null, myId: '', hostConn: null, offset: 0, s: null, lastEid: null, pongWait: null });
+  if (p) try { p.destroy(); } catch (e) {}
+  if (!wasIn) return;
+  if (yt && yt.stopVideo) yt.stopVideo();
+  $('#roomIn').style.display = 'none'; $('#roomOut').style.display = '';
+  $('#plCard').style.display = '';
+  $('#roomStatus').textContent = 'ร้องด้วยกันจากคนละที่';
+  $('#keyCard').classList.remove('locked'); $('#ytKeyNote').style.display = 'none';
+  $('#stage').classList.remove('has-track', 'is-yt', 'is-video');
+  $('#trackTitle').textContent = 'ยังไม่ได้เลือกเพลง'; $('#trackTag').textContent = 'ว่าง';
+  $('#btnPlay').textContent = '▶';
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+}
+$('#btnCreateRoom').onclick = createRoom;
+$('#btnJoinRoom').onclick = () => joinRoom($('#roomCode').value);
+$('#roomCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinRoom($('#roomCode').value); });
+$('#btnLeaveRoom').onclick = () => { if (Room.isHost && Room.s && Room.s.members.length > 1) toast('ปิดห้องแล้ว — ทุกคนออกจากห้อง'); leaveRoom(); };
+$('#btnRoomSkip').onclick = () => roomCtl('skip');
+$('#btnCopyInvite').onclick = async () => {
+  const url = location.origin + location.pathname + '?room=' + Room.code;
+  try { await navigator.clipboard.writeText(url); toast('คัดลอกลิงก์เชิญแล้ว ✓ ส่งให้เพื่อนได้เลย'); }
+  catch (e) { prompt('คัดลอกลิงก์นี้ส่งให้เพื่อน', url); }
+};
+$('#voiceVol').oninput = e => {
+  $('#voiceVolOut').textContent = Math.round(e.target.value * 100) + '%';
+  for (const v of Room.voices.values()) v.a.volume = +e.target.value;
+};
+$('#comp').oninput = e => {
+  Room.comp = e.target.value / 1000;
+  $('#compOut').textContent = e.target.value + ' ms';
+  try { localStorage.setItem('karaoke-comp', e.target.value); } catch (e2) {}
+};
+window.addEventListener('pagehide', () => { if (Room.peer) try { Room.peer.destroy(); } catch (e) {} });
+setTimeout(() => { // after the whole script has loaded (toast is defined further down)
+  try {
+    const n = localStorage.getItem('karaoke-name'); if (n) $('#roomName').value = n;
+    const c = localStorage.getItem('karaoke-comp'); if (c !== null) { $('#comp').value = c; $('#comp').oninput({ target: $('#comp') }); }
+  } catch (e) {}
+  const code = new URLSearchParams(location.search).get('room');
+  if (code) {
+    $('#roomCode').value = code.toUpperCase().slice(0, 5);
+    $('#roomCard').scrollIntoView({ block: 'center' });
+    toast('ใส่ชื่อของคุณ แล้วกด “เข้าห้อง” เพื่อเข้าห้อง ' + code.toUpperCase(), 6000);
+  }
+}, 0);
 
 /* ---------- recording ---------- */
 let rec = null, recChunks = [], recStart = 0;
