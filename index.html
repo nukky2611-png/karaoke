@@ -340,6 +340,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
     <div class="card">
       <h2>⏺️ อัดเสียงร้อง <small id="recTime"></small></h2>
       <button class="btn rec" id="btnRec" style="width:100%">● เริ่มอัด (เสียงเพลง + เสียงร้องพร้อมเอฟเฟกต์)</button>
+      <p class="hint" style="margin:8px 0 0">📺 เพลงจาก YouTube: กดอัดแล้วจะมีหน้าต่างถามให้ <b>แชร์แท็บนี้</b> — ให้ติ๊ก “แชร์เสียงในแท็บ” ไว้แล้วกด <b>แชร์</b> จะได้เสียงเพลง + เสียงร้องในไฟล์เดียว (ใช้ได้ใน Chrome / Edge บนคอม) · ใส่หูฟังตอนร้องจะได้เสียงชัดที่สุด</p>
       <div class="recs" id="recs"></div>
     </div>
   </div>
@@ -1626,21 +1627,54 @@ setTimeout(() => { // after the whole script has loaded (toast is defined furthe
 }, 0);
 
 /* ---------- recording ---------- */
-let rec = null, recChunks = [], recStart = 0;
+let rec = null, recChunks = [], recStart = 0, recTab = null;
+// YouTube audio never reaches Web Audio, so for YouTube we record the tab's own sound instead:
+// it already mixes the YouTube music, the singer's voice with effects, and (in a room) the other singers.
+async function captureTabAudio() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) return { err: 'unsupported' };
+  let s;
+  try {
+    s = await navigator.mediaDevices.getDisplayMedia({
+      video: { displaySurface: 'browser', frameRate: 1, width: 320, height: 180 },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, suppressLocalAudioPlayback: false },
+      preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'include',
+    });
+  } catch (e) { return { err: e.name === 'NotAllowedError' ? 'denied' : 'failed', e }; }
+  const a = s.getAudioTracks()[0];
+  if (!a) { s.getTracks().forEach(t => t.stop()); return { err: 'noaudio' }; }
+  s.getVideoTracks().forEach(t => { t.enabled = false; }); // only the sound is kept
+  return { full: s, audio: new MediaStream([a]) };
+}
+function recSongName() {
+  if (Room.inRoom && Room.s && Room.s.current) return Room.s.current.title;
+  return current >= 0 && playlist[current] ? playlist[current].name : 'karaoke';
+}
 async function toggleRec() {
-  await ensureAudio();
   if (rec && rec.state !== 'inactive') { rec.stop(); return; }
+  // ask for the tab first, while the click still counts as a user gesture
+  let stream = null, note = '';
+  if (isYT()) {
+    const cap = await captureTabAudio();
+    if (cap.audio) { recTab = cap.full; stream = cap.audio; }
+    else if (cap.err === 'denied') return toast('ยกเลิกการอัด — ต้องกด “แชร์” แท็บนี้ถึงจะอัดเสียงเพลง YouTube ได้', 6000);
+    else if (cap.err === 'noaudio') return toast('ไม่ได้ติ๊ก “แชร์เสียงในแท็บ” — กดอัดใหม่แล้วติ๊กช่องนั้นก่อนกด แชร์', 7000);
+    else note = 'อุปกรณ์นี้อัดเสียงเพลง YouTube ไม่ได้ (ต้องใช้ Chrome/Edge บนคอม) — อัดได้เฉพาะเสียงร้อง';
+  }
+  await ensureAudio();
+  if (!stream) stream = N.recDest.stream;
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-  try { rec = new MediaRecorder(N.recDest.stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : undefined); }
-  catch (e) { toast('เบราว์เซอร์นี้อัดเสียงไม่ได้'); return; }
+  try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : undefined); }
+  catch (e) { stopRecTab(); toast('เบราว์เซอร์นี้อัดเสียงไม่ได้'); return; }
+  if (recTab) recTab.getAudioTracks()[0].onended = () => { if (rec && rec.state !== 'inactive') rec.stop(); }; // "Stop sharing" bar
   recChunks = [];
   rec.ondataavailable = e => { if (e.data.size) recChunks.push(e.data); };
   rec.onstop = () => {
+    stopRecTab();
     const type = rec.mimeType || 'audio/webm';
     const blob = new Blob(recChunks, { type });
     const url = URL.createObjectURL(blob);
     const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
-    const song = current >= 0 ? playlist[current].name : 'karaoke';
+    const song = recSongName().replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'karaoke';
     const d = new Date();
     const stamp = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') + '-' + String(d.getHours()).padStart(2, '0') + String(d.getMinutes()).padStart(2, '0');
     const item = document.createElement('div'); item.className = 'item';
@@ -1655,9 +1689,11 @@ async function toggleRec() {
   };
   rec.start(1000);
   recStart = Date.now();
-  if (isYT()) toast('เพลงจาก YouTube จะอัดได้เฉพาะเสียงร้อง (YouTube ไม่อนุญาตให้อัดเสียงเพลง)', 5000);
+  if (note) toast(note, 6000);
+  else if (recTab) toast('● กำลังอัดเสียงเพลง + เสียงร้อง — กด ■ หยุดอัด เมื่อร้องจบ', 4000);
   $('#btnRec').classList.add('on'); $('#btnRec').textContent = '■ หยุดอัด';
 }
+function stopRecTab() { if (recTab) { recTab.getTracks().forEach(t => t.stop()); recTab = null; } }
 $('#btnRec').onclick = toggleRec;
 
 /* ---------- keyboard ---------- */
