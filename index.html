@@ -21,14 +21,16 @@ body{
   color:var(--text); font-family:'Kanit',system-ui,sans-serif; min-height:100vh; font-weight:300;
 }
 button,select,input{font-family:inherit}
-header{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1440px;margin:0 auto;flex-wrap:wrap}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;margin:0 auto;flex-wrap:wrap}
 .logo{font-weight:700;font-size:24px;letter-spacing:.5px;display:flex;align-items:center;gap:10px}
 .logo .mic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;
   background:linear-gradient(135deg,var(--pink),#8a3cff);box-shadow:0 0 22px #ff3ea566}
 .logo span.neon{background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
 .pill{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:999px;background:#120f24}
 .pill b{color:var(--green);font-weight:500}
-.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:0 20px 24px;max-width:1440px;margin:0 auto}
+/* use the whole browser width: the karaoke screen grows with the window, the side panel stays readable */
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:0 20px 24px;margin:0 auto}
+@media (min-width:1700px){.layout{grid-template-columns:minmax(0,1fr) 430px}}
 @media (max-width:1000px){.layout{grid-template-columns:minmax(0,1fr);padding:0 16px 24px}}
 .col{display:flex;flex-direction:column;gap:16px;min-width:0}
 .card{background:linear-gradient(180deg,var(--panel),#100d22);border:1px solid var(--line);border-radius:18px;padding:16px}
@@ -36,7 +38,8 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1440
 .card h2 small{font-weight:300;color:var(--muted);font-size:12px;margin-left:auto}
 
 /* stage */
-.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid #000}
+.stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid #000;
+  max-height:calc(100vh - 200px);min-height:220px;margin:0 auto} /* on wide screens keep the play controls on screen */
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage video{object-fit:contain;display:none}
 .stage.is-video video{display:block}
@@ -59,7 +62,7 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1440
 /* full screen singing view: the stage fills the screen, controls stay in a slim bar underneath */
 #stageCard.fs{position:fixed;inset:0;z-index:1000;margin:0;max-width:none;width:100vw;height:100vh;height:100dvh;
   border:0;border-radius:0;padding:8px 12px 10px;background:#000;display:flex;flex-direction:column}
-#stageCard.fs .stage{flex:1;min-height:0;aspect-ratio:auto;width:100%;border:0;border-radius:6px}
+#stageCard.fs .stage{flex:1;min-height:0;max-height:none;aspect-ratio:auto;width:100%;border:0;border-radius:6px}
 #stageCard.fs .now{margin:8px 2px 4px}
 #stageCard.fs .ly-cur{font-size:clamp(26px,4.8vw,80px)}
 #stageCard.fs .ly-next{font-size:clamp(16px,2.8vw,44px)}
@@ -167,7 +170,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 .rqueue .mini{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 4px}
 .rqueue .mini:hover{color:#fff}
 .chip.me{border-color:var(--cyan)}
-.banner{max-width:1400px;margin:0 auto 14px;padding:0 20px}
+.banner{margin:0 auto 14px;padding:0 20px}
 .warn{background:#2a1530;border:1px solid #5a2a55;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#ffc9e6;line-height:1.6}
 </style>
 </head>
