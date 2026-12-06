@@ -308,6 +308,10 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         </div>
         <button class="btn" id="btnTalk" style="width:100%;margin-top:12px">🗣️ เปิดไมค์คุย (ไม่มีเสียงสะท้อน)</button>
         <p class="hint" style="margin:6px 0 0">ไมค์อีกโหมด สำหรับคุย / เชียร์ / ร้องคลอกับเพื่อน ระหว่างที่คนอื่นร้อง — ระบบตัดเสียงสะท้อนและเสียงรบกวนให้ และไม่ส่งเสียงตัวเองกลับเข้าลำโพง (ไมค์ร้องหลักจะเปิดให้อัตโนมัติเมื่อถึงคิวคุณ)</p>
+        <label class="toggle" style="margin-top:10px"><input type="checkbox" id="talkGate" checked><span class="sw"></span>กันเสียงย้อนกลับ — ส่งเสียงเฉพาะตอนเราพูด</label>
+        <div class="ctl" id="talkGateBox"><label>ต้องพูดดังแค่ไหนถึงจะส่งเสียง <output id="talkGateOut"></output></label><input type="range" id="talkGateThr" min="-60" max="-20" step="1" value="-45"></div>
+        <div class="hint" id="talkState" style="min-height:1.6em"></div>
+        <p class="hint" style="margin:4px 0 0">💡 ยังได้ยินเสียงตัวเองย้อนมาจากเพื่อนคนไหน กดที่ชื่อเพื่อนคนนั้นใน “คนในห้อง” เพื่อปิดเสียงเขาเฉพาะในเครื่องคุณ · วิธีที่ได้ผล 100% คือให้ทุกคนใส่หูฟัง</p>
         <div class="ctl" style="margin-top:12px"><label>ความดังเสียงเพื่อน (ร้อง + คุย) <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
         <div class="ctl"><label>ชดเชยดีเลย์ (ให้เสียงร้องตรงกับเพลง) <output id="compOut">300 ms</output></label><input type="range" id="comp" min="0" max="1500" step="50" value="300"></div>
         <button class="btn" id="btnLeaveRoom" style="width:100%">🚪 ออกจากห้อง</button>
@@ -874,7 +878,7 @@ let yt = null, ytApi = null, ytState = -1;
 // online room state (see "online room" section); in a room the stage always shows the room's YouTube video
 const Room = { inRoom: false, isHost: false, code: '', peer: null, myId: '', conns: new Map(), hostConn: null,
   offset: 0, s: null, lastEid: null, calls: new Map(), voices: new Map(), comp: 0.3, pongWait: null, lastSeek: 0, tick: 0,
-  talk: null, talkCalls: new Map() };
+  talk: null, talkCalls: new Map(), talkNode: null, muted: new Set() };
 function isYT() { return Room.inRoom || (current >= 0 && playlist[current] && playlist[current].type === 'yt'); }
 // one facade so transport / seek / lyrics work for both local files and YouTube
 const P = {
@@ -1530,7 +1534,7 @@ function onState(s) {
       $('#tDur').textContent = '0:00';
       playYT(cur.videoId).catch(e => toast(e.message));
       if (cur.by === Room.myId) {
-        toast('🎤 ถึงคิวคุณร้องแล้ว! เพลงจะเริ่มใน 3 วินาที', 5000);
+        toast('🎤 ถึงคิวคุณร้องแล้ว! เพลงจะเริ่มใน 3 วินาที' + (state.monitor ? ' — ถ้าไม่ได้ใส่หูฟัง เลือกโหมด 🔇 จะไม่มีเสียงย้อนไปหาเพื่อน' : ''), 6000);
         if (!micStream) startMic();
       }
     } else {
@@ -1606,6 +1610,12 @@ async function startTalk() {
     if (devId && devId.length > 5) audio.deviceId = { ideal: devId };
     Room.talk = await navigator.mediaDevices.getUserMedia({ audio });
     Room.talk.getAudioTracks().forEach(t => { t.onended = () => stopTalk(); });
+    // mic -> gate -> what friends receive; the gate only opens while you are actually speaking
+    await ensureAudio();
+    const src = ctx.createMediaStreamSource(Room.talk), an = ctx.createAnalyser(), g = ctx.createGain(), out = ctx.createMediaStreamDestination();
+    an.fftSize = 1024; g.gain.value = $('#talkGate').checked ? 0 : 1;
+    src.connect(an); src.connect(g).connect(out);
+    Room.talkNode = { src, an, g, out, last: 0, open: !$('#talkGate').checked };
     roomSend({ t: 'talk', on: true });
     updateTalkCalls();
     toast(amSinger() && micStream ? '🗣️ เปิดไมค์คุยแล้ว — ระหว่างที่คุณร้อง ระบบใช้ไมค์ร้องหลักแทน' : '🗣️ เปิดไมค์คุยแล้ว — เพื่อนในห้องได้ยินคุณ (ไม่มีเสียงสะท้อนกลับ)', 4500);
@@ -1617,12 +1627,51 @@ async function startTalk() {
   $('#btnTalk').disabled = false;
   setTalkUI();
 }
-function stopTalk() {
+function teardownTalk() {
   for (const c of Room.talkCalls.values()) try { c.close(); } catch (e) {}
   Room.talkCalls.clear();
-  if (Room.talk) { Room.talk.getTracks().forEach(t => { t.onended = null; t.stop(); }); Room.talk = null; if (Room.inRoom) roomSend({ t: 'talk', on: false }); }
+  if (Room.talkNode) { try { Room.talkNode.src.disconnect(); Room.talkNode.g.disconnect(); } catch (e) {} Room.talkNode = null; }
+  const had = !!Room.talk;
+  if (Room.talk) { Room.talk.getTracks().forEach(t => { t.onended = null; t.stop(); }); Room.talk = null; }
+  $('#talkState').textContent = '';
+  return had;
+}
+function stopTalk() {
+  if (teardownTalk() && Room.inRoom) roomSend({ t: 'talk', on: false });
   setTalkUI();
 }
+/* echo guard: a friend's voice or the music coming out of your speakers can leak into your mic
+   and travel back to them. Send only while your own voice is clearly louder than that leak. */
+const gateBuf = new Float32Array(1024);
+function levelDb(an) {
+  an.getFloatTimeDomainData(gateBuf);
+  let s = 0; for (let i = 0; i < gateBuf.length; i++) s += gateBuf[i] * gateBuf[i];
+  return 10 * Math.log10(s / gateBuf.length + 1e-12);
+}
+setInterval(() => {
+  const T = Room.talkNode; if (!T || !Room.talk) return;
+  const gateOn = $('#talkGate').checked, now = Date.now();
+  const mic = levelDb(T.an);
+  // loudest friend currently playing on your speakers (muted friends don't count)
+  let inc = -100;
+  const vol = Math.max(+$('#voiceVol').value, 0.001);
+  for (const v of Room.voices.values()) if (v.an && !v.a.muted) inc = Math.max(inc, levelDb(v.an) + 20 * Math.log10(vol));
+  const thr = +$('#talkGateThr').value;
+  if (mic > thr && (inc < -55 || mic > inc - 12)) T.last = now;
+  const open = !gateOn || now - T.last < 400; // short hold so words aren't chopped
+  if (open !== T.open) { T.open = open; T.g.gain.setTargetAtTime(open ? 1 : 0, ctx.currentTime, open ? 0.01 : 0.06); }
+  const sending = Room.talkCalls.size > 0;
+  $('#talkState').textContent = !sending ? (amSinger() && micStream ? '🎤 กำลังร้อง — ใช้ไมค์ร้องหลักแทน' : '')
+    : open ? '🟢 กำลังส่งเสียงให้เพื่อน' : '⚪ เงียบอยู่ — ไม่ส่งเสียง (กันเสียงเพลง/เสียงเพื่อนย้อนกลับ)';
+}, 60);
+function setGateUI() {
+  $('#talkGateOut').textContent = $('#talkGateThr').value + ' dB';
+  $('#talkGateBox').style.display = $('#talkGate').checked ? '' : 'none';
+  try { localStorage.setItem('karaoke-gate', JSON.stringify({ on: $('#talkGate').checked, thr: +$('#talkGateThr').value })); } catch (e) {}
+}
+try { const g = JSON.parse(localStorage.getItem('karaoke-gate') || 'null'); if (g) { $('#talkGate').checked = !!g.on; $('#talkGateThr').value = g.thr; } } catch (e) {}
+$('#talkGate').onchange = $('#talkGateThr').oninput = setGateUI;
+setGateUI();
 function setTalkUI() {
   const b = $('#btnTalk'), on = !!Room.talk;
   b.textContent = on ? '● ไมค์คุยเปิดอยู่ (กดเพื่อปิด)' : '🗣️ เปิดไมค์คุย (ไม่มีเสียงสะท้อน)';
@@ -1636,7 +1685,7 @@ function updateTalkCalls() {
   for (const [id, c] of Room.talkCalls) if (!ids.includes(id)) { try { c.close(); } catch (e) {} Room.talkCalls.delete(id); }
   for (const id of ids) {
     if (Room.talkCalls.has(id)) continue;
-    const call = Room.peer.call(id, Room.talk, { metadata: { kind: 'talk' } });
+    const call = Room.peer.call(id, Room.talkNode ? Room.talkNode.out.stream : Room.talk, { metadata: { kind: 'talk' } });
     if (!call) continue;
     Room.talkCalls.set(id, call);
     const drop = () => { if (Room.talkCalls.get(id) === call) Room.talkCalls.delete(id); };
@@ -1653,15 +1702,31 @@ function onIncomingCall(call) {
   call.on('stream', stream => {
     const old = Room.voices.get(key);
     if (old && old.call !== call) { try { old.call.close(); } catch (e) {} old.a.srcObject = null; }
+    if (old && old.src) try { old.src.disconnect(); } catch (e) {}
     const a = old && old.call === call ? old.a : new Audio();
     a.autoplay = true; a.srcObject = stream; a.volume = +$('#voiceVol').value;
+    a.muted = Room.muted.has(call.peer);
     a.play().catch(() => toast('แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียงเพื่อนในห้อง', 5000));
-    Room.voices.set(key, { call, a });
+    const v = { call, a };
+    Room.voices.set(key, v);
+    // level meter for the echo guard (listen only, not connected to the speakers)
+    ensureAudio().then(() => {
+      if (Room.voices.get(key) !== v) return;
+      v.src = ctx.createMediaStreamSource(stream); v.an = ctx.createAnalyser(); v.an.fftSize = 1024; v.src.connect(v.an);
+    }).catch(() => {});
   });
   call.on('close', () => {
     const v = Room.voices.get(key);
-    if (v && v.call === call) { v.a.srcObject = null; Room.voices.delete(key); }
+    if (v && v.call === call) { v.a.srcObject = null; if (v.src) try { v.src.disconnect(); } catch (e) {} Room.voices.delete(key); }
   });
+}
+// mute one friend on this device only (e.g. their speakers send your own voice back)
+function toggleMuteMember(id, name) {
+  if (Room.muted.has(id)) Room.muted.delete(id); else Room.muted.add(id);
+  const m = Room.muted.has(id);
+  for (const [key, v] of Room.voices) if (key.split('|')[0] === id) v.a.muted = m;
+  toast(m ? '🔇 ปิดเสียง ' + name + ' แล้ว (เฉพาะในเครื่องคุณ) — กดชื่ออีกครั้งเพื่อเปิด' : '🔊 เปิดเสียง ' + name + ' แล้ว');
+  renderRoom();
 }
 // browsers may block audio until the page is tapped: retry on any tap
 document.addEventListener('pointerdown', () => { for (const v of Room.voices.values()) if (v.a.paused) v.a.play().catch(() => {}); });
@@ -1700,9 +1765,15 @@ function renderRoom() {
 
   const box = $('#roomMembers'); box.textContent = '';
   for (const m of s.members) {
-    const c = document.createElement('span'); c.className = 'chip' + (m.id === Room.myId ? ' me' : ''); c.style.cursor = 'default';
-    c.textContent = (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + (m.talk ? '🗣️ ' : '') + m.name + (m.id === Room.myId ? ' (คุณ)' : '');
-    if (m.talk) c.title = 'เปิดไมค์คุยอยู่';
+    const me = m.id === Room.myId, muted = Room.muted.has(m.id);
+    const c = document.createElement('span'); c.className = 'chip' + (me ? ' me' : '');
+    c.textContent = (muted ? '🔇 ' : '') + (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + (m.talk ? '🗣️ ' : '') + m.name + (me ? ' (คุณ)' : '');
+    if (me) { c.style.cursor = 'default'; if (m.talk) c.title = 'เปิดไมค์คุยอยู่'; }
+    else {
+      c.title = muted ? 'ปิดเสียงคนนี้อยู่ — กดเพื่อเปิดเสียง' : 'กดเพื่อปิดเสียงคนนี้ (เฉพาะในเครื่องคุณ)';
+      if (muted) c.style.opacity = '.55';
+      c.onclick = () => toggleMuteMember(m.id, m.name);
+    }
     box.appendChild(c);
   }
 }
@@ -1718,12 +1789,11 @@ function enterRoomUI() {
   renderRoom();
 }
 function leaveRoom() {
-  for (const c of Room.talkCalls.values()) try { c.close(); } catch (e) {}
-  Room.talkCalls.clear();
-  if (Room.talk) { Room.talk.getTracks().forEach(t => { t.onended = null; t.stop(); }); Room.talk = null; }
+  teardownTalk();
   setTalkUI();
+  Room.muted.clear();
   for (const c of Room.calls.values()) try { c.close(); } catch (e) {}
-  for (const v of Room.voices.values()) { try { v.call.close(); } catch (e) {} v.a.srcObject = null; }
+  for (const v of Room.voices.values()) { try { v.call.close(); } catch (e) {} v.a.srcObject = null; if (v.src) try { v.src.disconnect(); } catch (e) {} }
   Room.calls.clear(); Room.voices.clear(); Room.conns.clear();
   const p = Room.peer, wasIn = Room.inRoom;
   Object.assign(Room, { inRoom: false, isHost: false, code: '', peer: null, myId: '', hostConn: null, offset: 0, s: null, lastEid: null, pongWait: null });
