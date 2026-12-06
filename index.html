@@ -272,7 +272,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         <div class="ctl"><label>ชื่อของคุณ</label><input type="text" id="roomName" maxlength="20" placeholder="เช่น นุ๊ก" style="width:100%"></div>
         <button class="btn primary" id="btnCreateRoom" style="width:100%">＋ สร้างห้องใหม่</button>
         <div class="row" style="margin-top:10px">
-          <input type="text" id="roomCode" placeholder="รหัสห้อง 5 ตัว" maxlength="5" style="flex:1;min-width:110px;text-transform:uppercase;letter-spacing:3px">
+          <input type="text" id="roomCode" placeholder="รหัสห้อง 6 หลัก" maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="off" style="flex:1;min-width:110px;letter-spacing:3px">
           <button class="btn" id="btnJoinRoom">เข้าห้อง</button>
         </div>
         <p class="hint" style="margin:10px 0 0">ทุกคนในห้องจะเห็นวิดีโอเดียวกันพร้อมกัน ได้ยินเสียงคนที่กำลังร้อง และจองคิวร้องต่อกันได้ — สร้างห้องแล้วส่งลิงก์เชิญให้เพื่อน</p>
@@ -289,7 +289,9 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         <ol class="rqueue" id="roomQueue"></ol>
         <div class="sub">คนในห้อง</div>
         <div class="chips" id="roomMembers"></div>
-        <div class="ctl" style="margin-top:12px"><label>ความดังเสียงคนร้อง <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
+        <button class="btn" id="btnTalk" style="width:100%;margin-top:12px">🗣️ เปิดไมค์คุย (ไม่มีเสียงสะท้อน)</button>
+        <p class="hint" style="margin:6px 0 0">ไมค์อีกโหมด สำหรับคุย / เชียร์ / ร้องคลอกับเพื่อน ระหว่างที่คนอื่นร้อง — ระบบตัดเสียงสะท้อนและเสียงรบกวนให้ และไม่ส่งเสียงตัวเองกลับเข้าลำโพง (ไมค์ร้องหลักจะเปิดให้อัตโนมัติเมื่อถึงคิวคุณ)</p>
+        <div class="ctl" style="margin-top:12px"><label>ความดังเสียงเพื่อน (ร้อง + คุย) <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
         <div class="ctl"><label>ชดเชยดีเลย์ (ให้เสียงร้องตรงกับเพลง) <output id="compOut">300 ms</output></label><input type="range" id="comp" min="0" max="1500" step="50" value="300"></div>
         <button class="btn" id="btnLeaveRoom" style="width:100%">🚪 ออกจากห้อง</button>
       </div>
@@ -301,7 +303,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         <button class="btn primary" id="btnMic" style="flex:1">เปิดไมค์</button>
         <button class="btn" id="btnMute" disabled>🔇 ปิดเสียงไมค์</button>
       </div>
-      <div class="ctl"><select id="micSelect" disabled><option>— เปิดไมค์ก่อนเพื่อเลือกอุปกรณ์ —</option></select></div>
+      <div class="ctl"><select id="micSelect" disabled><option value="">— เปิดไมค์ก่อนเพื่อเลือกอุปกรณ์ —</option></select></div>
       <div class="ctl"><label>ระดับเสียงเข้า <output id="micDb">—</output></label><div class="meter"><div class="fill" id="meterFill"></div><span class="clip" id="clip">CLIP</span></div></div>
       <div class="ctl"><label>ความดังไมค์ <output data-out="micVol"></output></label><input type="range" data-fx="micVol" min="0" max="2.5" step="0.01"></div>
       <label class="toggle"><input type="checkbox" data-fx="noise"><span class="sw"></span>ลดเสียงรบกวนรอบข้าง</label>
@@ -822,7 +824,8 @@ $('#vocalCut').onchange = e => { state.vocalCut = e.target.checked; applyMusic()
 let yt = null, ytApi = null, ytState = -1;
 // online room state (see "online room" section); in a room the stage always shows the room's YouTube video
 const Room = { inRoom: false, isHost: false, code: '', peer: null, myId: '', conns: new Map(), hostConn: null,
-  offset: 0, s: null, lastEid: null, calls: new Map(), voices: new Map(), comp: 0.3, pongWait: null, lastSeek: 0, tick: 0 };
+  offset: 0, s: null, lastEid: null, calls: new Map(), voices: new Map(), comp: 0.3, pongWait: null, lastSeek: 0, tick: 0,
+  talk: null, talkCalls: new Map() };
 function isYT() { return Room.inRoom || (current >= 0 && playlist[current] && playlist[current].type === 'yt'); }
 // one facade so transport / seek / lyrics work for both local files and YouTube
 const P = {
@@ -1234,7 +1237,8 @@ function loadPeerJs() {
   });
   return peerJs;
 }
-function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 5; i++) c += a[Math.floor(Math.random() * a.length)]; return c; }
+const CODE_LEN = 6; // room codes are digits only, easy to type on a phone
+function newCode() { let c = String(1 + Math.floor(Math.random() * 9)); while (c.length < CODE_LEN) c += Math.floor(Math.random() * 10); return c; }
 function openPeer(id) {
   return new Promise((res, rej) => {
     const p = id ? new Peer(id, PEER_OPTS) : new Peer(PEER_OPTS);
@@ -1318,6 +1322,7 @@ function hostHandle(conn, m) {
     return;
   }
   if (m.t === 'move' && from === Room.myId) return hostMove(m.eid, m.dir);
+  if (m.t === 'talk') { member.talk = !!m.on; return hostBroadcast(); }
 }
 function hostEnqueue(member, videoId, title) {
   const s = Room.s;
@@ -1376,8 +1381,8 @@ function roomCtl(a, pos) {
 
 /* --- guest --- */
 async function joinRoom(code) {
-  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-  if (code.length !== 5) return toast('ใส่รหัสห้อง 5 ตัว');
+  code = String(code || '').replace(/\D/g, '');
+  if (code.length !== CODE_LEN) return toast('ใส่รหัสห้องเป็นตัวเลข ' + CODE_LEN + ' หลัก');
   const name = myName(); if (!name) return;
   roomBusy(true);
   ensureAudio().catch(() => {});
@@ -1458,11 +1463,12 @@ function onState(s) {
   }
   renderRoom();
   if (amSinger()) ensureAudio().then(updateVoiceCalls).catch(() => {}); else updateVoiceCalls();
+  updateTalkCalls();
 }
 // keep the local YouTube player on the room clock
 setInterval(() => {
   if (!Room.inRoom || !Room.s) return;
-  if (++Room.tick % 10 === 0) updateVoiceCalls(); // retry calls that failed
+  if (++Room.tick % 10 === 0) { updateVoiceCalls(); updateTalkCalls(); } // retry calls that failed
   const s = Room.s, cur = s.current;
   if (!cur || !yt || !yt.getPlayerState || !yt.getVideoData) return;
   const vd = yt.getVideoData();
@@ -1506,20 +1512,75 @@ function updateVoiceCalls() {
     call.on('close', drop); call.on('error', drop);
   }
 }
+/* --- talk mic: a second, echo-free mic anyone in the room can open to chat / cheer ---
+   The browser's echo cancellation + noise suppression are on, and this mic is never
+   played back on your own speakers, so nobody hears themselves or a feedback loop. */
+async function startTalk() {
+  if (!Room.inRoom) return;
+  if (micBlockedByFrame() || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+    return toast('เบราว์เซอร์นี้เปิดไมค์ไม่ได้ — เปิดแอปผ่านลิงก์ GitHub Pages ใน Chrome', 6000);
+  $('#btnTalk').disabled = true;
+  try {
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 };
+    const devId = $('#micSelect').value;
+    if (devId && devId.length > 5) audio.deviceId = { ideal: devId };
+    Room.talk = await navigator.mediaDevices.getUserMedia({ audio });
+    Room.talk.getAudioTracks().forEach(t => { t.onended = () => stopTalk(); });
+    roomSend({ t: 'talk', on: true });
+    updateTalkCalls();
+    toast(amSinger() && micStream ? '🗣️ เปิดไมค์คุยแล้ว — ระหว่างที่คุณร้อง ระบบใช้ไมค์ร้องหลักแทน' : '🗣️ เปิดไมค์คุยแล้ว — เพื่อนในห้องได้ยินคุณ (ไม่มีเสียงสะท้อนกลับ)', 4500);
+  } catch (e) {
+    const why = { NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วอนุญาตไมโครโฟน', NotFoundError: 'ไม่พบไมโครโฟน',
+      NotReadableError: 'ไมค์ถูกโปรแกรมอื่นใช้อยู่' }[e.name];
+    toast('เปิดไมค์คุยไม่ได้: ' + (why || e.message), 7000);
+  }
+  $('#btnTalk').disabled = false;
+  setTalkUI();
+}
+function stopTalk() {
+  for (const c of Room.talkCalls.values()) try { c.close(); } catch (e) {}
+  Room.talkCalls.clear();
+  if (Room.talk) { Room.talk.getTracks().forEach(t => { t.onended = null; t.stop(); }); Room.talk = null; if (Room.inRoom) roomSend({ t: 'talk', on: false }); }
+  setTalkUI();
+}
+function setTalkUI() {
+  const b = $('#btnTalk'), on = !!Room.talk;
+  b.textContent = on ? '● ไมค์คุยเปิดอยู่ (กดเพื่อปิด)' : '🗣️ เปิดไมค์คุย (ไม่มีเสียงสะท้อน)';
+  b.classList.toggle('on', on);
+}
+function updateTalkCalls() {
+  // while you are the singer your main mic already reaches everyone, so the talk mic pauses
+  const on = Room.inRoom && Room.talk && Room.peer && Room.s && !(amSinger() && micStream);
+  if (!on) { for (const c of Room.talkCalls.values()) try { c.close(); } catch (e) {} Room.talkCalls.clear(); return; }
+  const ids = Room.s.members.map(m => m.id).filter(id => id !== Room.myId);
+  for (const [id, c] of Room.talkCalls) if (!ids.includes(id)) { try { c.close(); } catch (e) {} Room.talkCalls.delete(id); }
+  for (const id of ids) {
+    if (Room.talkCalls.has(id)) continue;
+    const call = Room.peer.call(id, Room.talk, { metadata: { kind: 'talk' } });
+    if (!call) continue;
+    Room.talkCalls.set(id, call);
+    const drop = () => { if (Room.talkCalls.get(id) === call) Room.talkCalls.delete(id); };
+    call.on('close', drop); call.on('error', drop);
+  }
+}
+$('#btnTalk').onclick = () => (Room.talk ? stopTalk() : startTalk());
+
 function onIncomingCall(call) {
   if (!Room.inRoom || !Room.s || !Room.s.members.some(m => m.id === call.peer)) { try { call.close(); } catch (e) {} return; }
   call.answer(); // listen only
+  // a member can send two streams at once: their singing mic and their talk mic
+  const key = call.peer + '|' + (call.metadata && call.metadata.kind === 'talk' ? 'talk' : 'sing');
   call.on('stream', stream => {
-    const old = Room.voices.get(call.peer);
+    const old = Room.voices.get(key);
     if (old && old.call !== call) { try { old.call.close(); } catch (e) {} old.a.srcObject = null; }
     const a = old && old.call === call ? old.a : new Audio();
     a.autoplay = true; a.srcObject = stream; a.volume = +$('#voiceVol').value;
-    a.play().catch(() => toast('แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียงคนร้อง', 5000));
-    Room.voices.set(call.peer, { call, a });
+    a.play().catch(() => toast('แตะหน้าจอ 1 ครั้งเพื่อเปิดเสียงเพื่อนในห้อง', 5000));
+    Room.voices.set(key, { call, a });
   });
   call.on('close', () => {
-    const v = Room.voices.get(call.peer);
-    if (v && v.call === call) { v.a.srcObject = null; Room.voices.delete(call.peer); }
+    const v = Room.voices.get(key);
+    if (v && v.call === call) { v.a.srcObject = null; Room.voices.delete(key); }
   });
 }
 // browsers may block audio until the page is tapped: retry on any tap
@@ -1560,7 +1621,8 @@ function renderRoom() {
   const box = $('#roomMembers'); box.textContent = '';
   for (const m of s.members) {
     const c = document.createElement('span'); c.className = 'chip' + (m.id === Room.myId ? ' me' : ''); c.style.cursor = 'default';
-    c.textContent = (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + m.name + (m.id === Room.myId ? ' (คุณ)' : '');
+    c.textContent = (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + (m.talk ? '🗣️ ' : '') + m.name + (m.id === Room.myId ? ' (คุณ)' : '');
+    if (m.talk) c.title = 'เปิดไมค์คุยอยู่';
     box.appendChild(c);
   }
 }
@@ -1576,6 +1638,10 @@ function enterRoomUI() {
   renderRoom();
 }
 function leaveRoom() {
+  for (const c of Room.talkCalls.values()) try { c.close(); } catch (e) {}
+  Room.talkCalls.clear();
+  if (Room.talk) { Room.talk.getTracks().forEach(t => { t.onended = null; t.stop(); }); Room.talk = null; }
+  setTalkUI();
   for (const c of Room.calls.values()) try { c.close(); } catch (e) {}
   for (const v of Room.voices.values()) { try { v.call.close(); } catch (e) {} v.a.srcObject = null; }
   Room.calls.clear(); Room.voices.clear(); Room.conns.clear();
@@ -1618,11 +1684,11 @@ setTimeout(() => { // after the whole script has loaded (toast is defined furthe
     const n = localStorage.getItem('karaoke-name'); if (n) $('#roomName').value = n;
     const c = localStorage.getItem('karaoke-comp'); if (c !== null) { $('#comp').value = c; $('#comp').oninput({ target: $('#comp') }); }
   } catch (e) {}
-  const code = new URLSearchParams(location.search).get('room');
+  const code = (new URLSearchParams(location.search).get('room') || '').replace(/\D/g, '').slice(0, CODE_LEN);
   if (code) {
-    $('#roomCode').value = code.toUpperCase().slice(0, 5);
+    $('#roomCode').value = code;
     $('#roomCard').scrollIntoView({ block: 'center' });
-    toast('ใส่ชื่อของคุณ แล้วกด “เข้าห้อง” เพื่อเข้าห้อง ' + code.toUpperCase(), 6000);
+    toast('ใส่ชื่อของคุณ แล้วกด “เข้าห้อง” เพื่อเข้าห้อง ' + code, 6000);
   }
 }, 0);
 
