@@ -298,6 +298,11 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         <ol class="rqueue" id="roomQueue"></ol>
         <div class="sub">คนในห้อง</div>
         <div class="chips" id="roomMembers"></div>
+        <div class="sub">ไมค์ตอนถึงคิวคุณร้อง</div>
+        <div class="chips micModeChips" style="margin:6px 0 0">
+          <button class="chip" data-mode="stage">🎧 ได้ยินเสียงตัวเอง + เอฟเฟกต์</button>
+          <button class="chip" data-mode="quiet">🔇 ไม่ได้ยินเสียงตัวเอง (แบบไมค์คุย)</button>
+        </div>
         <button class="btn" id="btnTalk" style="width:100%;margin-top:12px">🗣️ เปิดไมค์คุย (ไม่มีเสียงสะท้อน)</button>
         <p class="hint" style="margin:6px 0 0">ไมค์อีกโหมด สำหรับคุย / เชียร์ / ร้องคลอกับเพื่อน ระหว่างที่คนอื่นร้อง — ระบบตัดเสียงสะท้อนและเสียงรบกวนให้ และไม่ส่งเสียงตัวเองกลับเข้าลำโพง (ไมค์ร้องหลักจะเปิดให้อัตโนมัติเมื่อถึงคิวคุณ)</p>
         <div class="ctl" style="margin-top:12px"><label>ความดังเสียงเพื่อน (ร้อง + คุย) <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
@@ -309,7 +314,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
     <div class="card">
       <h2>🎙️ ไมโครโฟน <small id="latency"></small></h2>
       <div class="sub" style="margin-top:0">โหมดไมค์ตอนร้อง</div>
-      <div class="chips" id="micMode" style="margin:6px 0 4px">
+      <div class="chips micModeChips" id="micMode" style="margin:6px 0 4px">
         <button class="chip" data-mode="stage">🎧 ได้ยินเสียงตัวเอง + เอฟเฟกต์</button>
         <button class="chip" data-mode="quiet">🔇 ไม่ได้ยินเสียงตัวเอง (ไม่มีเสียงสะท้อน)</button>
       </div>
@@ -758,7 +763,7 @@ async function startMic() {
 function setMicMode(monitor, announce) {
   state.monitor = monitor;
   try { localStorage.setItem('karaoke-monitor', monitor ? '1' : '0'); } catch (e) {}
-  $$('#micMode .chip').forEach(c => c.classList.toggle('active', (c.dataset.mode === 'stage') === monitor));
+  $$('.micModeChips .chip').forEach(c => c.classList.toggle('active', (c.dataset.mode === 'stage') === monitor));
   $('#micModeHint').textContent = monitor
     ? 'ได้ยินเสียงร้องของตัวเองพร้อมเสียงก้อง / เอคโค่ เหมือนร้องคาราโอเกะจริง — ควรใส่หูฟัง ไม่งั้นเสียงจากลำโพงจะย้อนเข้าไมค์จนหอน'
     : 'ไม่ได้ยินเสียงตัวเองจากลำโพง และระบบตัดเสียงสะท้อนให้ ร้องผ่านลำโพงได้ไม่หอน — เพื่อนในห้องและไฟล์อัดเสียงยังได้ยินเสียงคุณพร้อมเอฟเฟกต์ตามปกติ';
@@ -767,7 +772,7 @@ function setMicMode(monitor, announce) {
   if (micStream) startMic(); // re-open the mic with the matching echo cancellation setting
   else toast(monitor ? '🎧 โหมดได้ยินเสียงตัวเอง — กด “เปิดไมค์” เพื่อเริ่มร้อง' : '🔇 โหมดไม่ได้ยินเสียงตัวเอง — กด “เปิดไมค์” เพื่อเริ่มร้อง');
 }
-$$('#micMode .chip').forEach(c => { c.onclick = () => setMicMode(c.dataset.mode === 'stage', true); });
+$$('.micModeChips .chip').forEach(c => { c.onclick = () => setMicMode(c.dataset.mode === 'stage', true); });
 setMicMode(state.monitor, false);
 function stopMic() {
   if (micSrc) { try { micSrc.disconnect(); } catch (e) {} micSrc = null; }
