@@ -67,6 +67,19 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;margin:0 auto;
 #stageCard.fs .ly-cur{font-size:clamp(26px,4.8vw,80px)}
 #stageCard.fs .ly-next{font-size:clamp(16px,2.8vw,44px)}
 body.has-fs{overflow:hidden}
+/* live cameras of people in the room, in a strip under the stage */
+.camstrip{display:none;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:thin}
+.camstrip.on{display:flex}
+body.has-cams .stage{max-height:calc(100vh - 330px)}
+.camtile{position:relative;flex:none;height:120px;aspect-ratio:4/3;background:#0c0a1c;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.camtile video{width:100%;height:100%;object-fit:cover;display:block}
+.camtile.me video{transform:scaleX(-1)}
+.camtile.sing{border-color:var(--pink);box-shadow:0 0 0 2px var(--pink)}
+.camtile .nm{position:absolute;left:6px;bottom:5px;right:6px;font-size:12px;padding:1px 7px;border-radius:999px;background:#000a;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:max-content}
+.camtile.big{height:180px}
+#stageCard.fs .camstrip{flex:none;padding-top:8px}
+#stageCard.fs .camtile{height:min(20vh,170px)}
 .seek{display:flex;align-items:center;gap:10px;flex:1;min-width:220px}
 .time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:44px;text-align:center}
 
@@ -198,6 +211,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         </div>
         <div class="lyrics" id="lyrics"><div class="ly-cur" id="lyCur"></div><div class="ly-next" id="lyNext"></div></div>
       </div>
+      <div class="camstrip" id="camStrip"></div>
       <div class="now"><span class="tag" id="trackTag">ว่าง</span><span class="title" id="trackTitle">ยังไม่ได้เลือกเพลง</span></div>
       <div class="transport">
         <button class="btn round" id="btnPrev" title="เพลงก่อนหน้า">⏮</button>
@@ -312,6 +326,13 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
         <div class="ctl" id="talkGateBox"><label>ต้องพูดดังแค่ไหนถึงจะส่งเสียง <output id="talkGateOut"></output></label><input type="range" id="talkGateThr" min="-60" max="-20" step="1" value="-45"></div>
         <div class="hint" id="talkState" style="min-height:1.6em"></div>
         <p class="hint" style="margin:4px 0 0">💡 ยังได้ยินเสียงตัวเองย้อนมาจากเพื่อนคนไหน กดที่ชื่อเพื่อนคนนั้นใน “คนในห้อง” เพื่อปิดเสียงเขาเฉพาะในเครื่องคุณ · วิธีที่ได้ผล 100% คือให้ทุกคนใส่หูฟัง</p>
+        <div class="sub">กล้อง</div>
+        <div class="row" style="margin-top:6px">
+          <button class="btn" id="btnCam" style="flex:1">📷 เปิดกล้อง</button>
+          <button class="btn" id="btnCamFlip" title="สลับกล้องหน้า / หลัง" style="display:none">🔄</button>
+        </div>
+        <label class="toggle" style="margin-top:10px"><input type="checkbox" id="camShow" checked><span class="sw"></span>แสดงวิดีโอเพื่อนใต้จอคาราโอเกะ</label>
+        <p class="hint" style="margin:4px 0 0">เปิดกล้องแล้วทุกคนในห้องเห็นหน้าคุณแบบเรียลไทม์ (คนที่กำลังร้องจะมีกรอบสีชมพู) — ส่งเฉพาะภาพ เสียงใช้ไมค์ตามเดิม</p>
         <div class="ctl" style="margin-top:12px"><label>ความดังเสียงเพื่อน (ร้อง + คุย) <output id="voiceVolOut">100%</output></label><input type="range" id="voiceVol" min="0" max="1" step="0.01" value="1"></div>
         <div class="ctl"><label>ชดเชยดีเลย์ (ให้เสียงร้องตรงกับเพลง) <output id="compOut">300 ms</output></label><input type="range" id="comp" min="0" max="1500" step="50" value="300"></div>
         <button class="btn" id="btnLeaveRoom" style="width:100%">🚪 ออกจากห้อง</button>
@@ -878,7 +899,8 @@ let yt = null, ytApi = null, ytState = -1;
 // online room state (see "online room" section); in a room the stage always shows the room's YouTube video
 const Room = { inRoom: false, isHost: false, code: '', peer: null, myId: '', conns: new Map(), hostConn: null,
   offset: 0, s: null, lastEid: null, calls: new Map(), voices: new Map(), comp: 0.3, pongWait: null, lastSeek: 0, tick: 0,
-  talk: null, talkCalls: new Map(), talkNode: null, muted: new Set() };
+  talk: null, talkCalls: new Map(), talkNode: null, muted: new Set(),
+  cam: null, camCalls: new Map(), cams: new Map(), camEls: new Map(), facing: 'user' };
 function isYT() { return Room.inRoom || (current >= 0 && playlist[current] && playlist[current].type === 'yt'); }
 // one facade so transport / seek / lyrics work for both local files and YouTube
 const P = {
@@ -1407,6 +1429,7 @@ function hostHandle(conn, m) {
   }
   if (m.t === 'move' && from === Room.myId) return hostMove(m.eid, m.dir);
   if (m.t === 'talk') { member.talk = !!m.on; return hostBroadcast(); }
+  if (m.t === 'cam') { member.cam = !!m.on; return hostBroadcast(); }
 }
 function hostEnqueue(member, videoId, title) {
   const s = Room.s;
@@ -1548,11 +1571,13 @@ function onState(s) {
   renderRoom();
   if (amSinger()) ensureAudio().then(updateVoiceCalls).catch(() => {}); else updateVoiceCalls();
   updateTalkCalls();
+  updateCamCalls();
+  renderCams();
 }
 // keep the local YouTube player on the room clock
 setInterval(() => {
   if (!Room.inRoom || !Room.s) return;
-  if (++Room.tick % 10 === 0) { updateVoiceCalls(); updateTalkCalls(); } // retry calls that failed
+  if (++Room.tick % 10 === 0) { updateVoiceCalls(); updateTalkCalls(); updateCamCalls(); } // retry calls that failed
   const s = Room.s, cur = s.current;
   if (!cur || !yt || !yt.getPlayerState || !yt.getVideoData) return;
   const vd = yt.getVideoData();
@@ -1694,8 +1719,143 @@ function updateTalkCalls() {
 }
 $('#btnTalk').onclick = () => (Room.talk ? stopTalk() : startTalk());
 
+/* --- camera: anyone can turn theirs on; it goes to everyone in the room as a small live video ---
+   video only (voices keep using the mics), with the bitrate capped so a full room still fits a phone's upload */
+function getCamStream(facing) {
+  return navigator.mediaDevices.getUserMedia({ audio: false,
+    video: { facingMode: facing, width: { ideal: 480 }, height: { ideal: 360 }, frameRate: { ideal: 20, max: 24 } } })
+    .then(s => { s.getVideoTracks().forEach(t => { t.contentHint = 'motion'; t.onended = () => stopCam(); }); return s; });
+}
+async function startCam() {
+  if (!Room.inRoom) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('เบราว์เซอร์นี้เปิดกล้องไม่ได้ — เปิดแอปผ่านลิงก์ GitHub Pages ใน Chrome', 6000);
+  $('#btnCam').disabled = true;
+  try {
+    Room.cam = await getCamStream(Room.facing);
+    roomSend({ t: 'cam', on: true });
+    updateCamCalls();
+    toast('📷 เปิดกล้องแล้ว — เพื่อนในห้องเห็นคุณแล้ว');
+    navigator.mediaDevices.enumerateDevices()
+      .then(d => { $('#btnCamFlip').style.display = Room.cam && d.filter(x => x.kind === 'videoinput').length > 1 ? '' : 'none'; }).catch(() => {});
+  } catch (e) {
+    const why = { NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วอนุญาตกล้อง', NotFoundError: 'ไม่พบกล้อง',
+      NotReadableError: 'กล้องถูกโปรแกรมอื่นใช้อยู่ (เช่น Zoom / LINE)' }[e.name];
+    toast('เปิดกล้องไม่ได้: ' + (why || e.message), 7000);
+  }
+  $('#btnCam').disabled = false;
+  setCamUI(); renderCams();
+}
+function closeCamCalls() { for (const c of Room.camCalls.values()) try { c.close(); } catch (e) {} Room.camCalls.clear(); }
+function teardownCam() {
+  closeCamCalls();
+  if (!Room.cam) return false;
+  Room.cam.getTracks().forEach(t => { t.onended = null; t.stop(); });
+  Room.cam = null;
+  return true;
+}
+function stopCam() {
+  if (teardownCam() && Room.inRoom) roomSend({ t: 'cam', on: false });
+  setCamUI(); renderCams();
+}
+async function flipCam() {
+  if (!Room.cam) return;
+  const was = Room.facing, facing = was === 'user' ? 'environment' : 'user';
+  $('#btnCamFlip').disabled = true;
+  teardownCam(); // many phones can't open the front and back camera at the same time
+  try { Room.cam = await getCamStream(facing); Room.facing = facing; }
+  catch (e) { try { Room.cam = await getCamStream(was); } catch (e2) { stopCam(); } toast('สลับกล้องไม่ได้'); }
+  $('#btnCamFlip').disabled = false;
+  updateCamCalls(); setCamUI(); renderCams(); // everyone gets a fresh call with the new camera
+}
+function setCamUI() {
+  const b = $('#btnCam'), on = !!Room.cam;
+  b.textContent = on ? '● กล้องเปิดอยู่ (กดเพื่อปิด)' : '📷 เปิดกล้อง';
+  b.classList.toggle('on', on);
+  if (!on) $('#btnCamFlip').style.display = 'none';
+}
+function capCamBitrate(call, n) {
+  const pc = call.peerConnection; if (!pc) return;
+  const bps = Math.round(Math.max(150e3, Math.min(600e3, 1.8e6 / Math.max(1, n))));
+  for (const sd of pc.getSenders()) {
+    if (!sd.track || sd.track.kind !== 'video') continue;
+    const p = sd.getParameters();
+    if (!p.encodings || !p.encodings.length) continue;
+    p.encodings[0].maxBitrate = bps;
+    sd.setParameters(p).catch(() => {});
+  }
+}
+function updateCamCalls() {
+  if (!(Room.inRoom && Room.cam && Room.peer && Room.s)) { closeCamCalls(); return; }
+  const ids = Room.s.members.map(m => m.id).filter(id => id !== Room.myId);
+  for (const [id, c] of Room.camCalls) if (!ids.includes(id)) { try { c.close(); } catch (e) {} Room.camCalls.delete(id); }
+  for (const id of ids) {
+    if (Room.camCalls.has(id)) continue;
+    const call = Room.peer.call(id, Room.cam, { metadata: { kind: 'cam' } });
+    if (!call) continue;
+    Room.camCalls.set(id, call);
+    const drop = () => { if (Room.camCalls.get(id) === call) Room.camCalls.delete(id); };
+    call.on('close', drop); call.on('error', drop);
+    const pc = call.peerConnection;
+    if (pc) pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') capCamBitrate(call, ids.length); });
+  }
+  // the room size changed: share the upload between everyone again
+  for (const c of Room.camCalls.values()) if (c._capN !== ids.length && c.peerConnection && c.peerConnection.connectionState === 'connected') { c._capN = ids.length; capCamBitrate(c, ids.length); }
+}
+function onCamCall(call) {
+  call.answer(); // watch only
+  call.on('stream', stream => {
+    const old = Room.cams.get(call.peer);
+    if (old && old.call !== call) try { old.call.close(); } catch (e) {}
+    Room.cams.set(call.peer, { call, stream, at: Date.now() });
+    renderCams();
+  });
+  call.on('close', () => { const c = Room.cams.get(call.peer); if (c && c.call === call) { Room.cams.delete(call.peer); renderCams(); } });
+}
+function renderCams() {
+  const s = Room.s, strip = $('#camStrip');
+  // forget cameras of people who left or switched theirs off
+  for (const [id, c] of Room.cams) {
+    const m = s && s.members.find(x => x.id === id);
+    if (!Room.inRoom || !m || (!m.cam && Date.now() - c.at > 4000)) { try { c.call.close(); } catch (e) {} Room.cams.delete(id); }
+  }
+  const want = [];
+  if (Room.inRoom && s) {
+    const singer = s.current ? s.current.by : '';
+    for (const m of s.members) {
+      const me = m.id === Room.myId;
+      const stream = me ? Room.cam : ($('#camShow').checked && m.cam && Room.cams.has(m.id) ? Room.cams.get(m.id).stream : null);
+      if (stream) want.push({ id: m.id, stream, me, sing: m.id === singer, name: (m.id === singer ? '🎤 ' : '') + (me ? 'คุณ' : m.name) });
+    }
+    want.sort((a, b) => b.sing - a.sing); // the singer comes first
+  }
+  for (const [id, el] of Room.camEls) if (!want.some(w => w.id === id)) { el.v.srcObject = null; el.tile.remove(); Room.camEls.delete(id); }
+  want.forEach((w, i) => {
+    let el = Room.camEls.get(w.id);
+    if (!el) {
+      const tile = document.createElement('div'), v = document.createElement('video'), nm = document.createElement('span');
+      tile.className = 'camtile'; nm.className = 'nm';
+      v.muted = true; v.autoplay = true; v.playsInline = true;
+      tile.append(v, nm);
+      el = { tile, v, nm }; Room.camEls.set(w.id, el);
+    }
+    if (el.v.srcObject !== w.stream) { el.v.srcObject = w.stream; el.v.play().catch(() => {}); }
+    el.nm.textContent = w.name;
+    el.tile.classList.toggle('me', w.me && Room.facing === 'user');
+    el.tile.classList.toggle('sing', w.sing);
+    el.tile.classList.toggle('big', w.sing);
+    if (strip.children[i] !== el.tile) strip.insertBefore(el.tile, strip.children[i] || null);
+  });
+  strip.classList.toggle('on', want.length > 0);
+  document.body.classList.toggle('has-cams', want.length > 0);
+}
+$('#btnCam').onclick = () => (Room.cam ? stopCam() : startCam());
+$('#btnCamFlip').onclick = flipCam;
+$('#camShow').onchange = () => { try { localStorage.setItem('karaoke-camshow', $('#camShow').checked ? '1' : '0'); } catch (e) {} renderCams(); };
+try { if (localStorage.getItem('karaoke-camshow') === '0') $('#camShow').checked = false; } catch (e) {}
+
 function onIncomingCall(call) {
   if (!Room.inRoom || !Room.s || !Room.s.members.some(m => m.id === call.peer)) { try { call.close(); } catch (e) {} return; }
+  if (call.metadata && call.metadata.kind === 'cam') return onCamCall(call);
   call.answer(); // listen only
   // a member can send two streams at once: their singing mic and their talk mic
   const key = call.peer + '|' + (call.metadata && call.metadata.kind === 'talk' ? 'talk' : 'sing');
@@ -1767,7 +1927,7 @@ function renderRoom() {
   for (const m of s.members) {
     const me = m.id === Room.myId, muted = Room.muted.has(m.id);
     const c = document.createElement('span'); c.className = 'chip' + (me ? ' me' : '');
-    c.textContent = (muted ? '🔇 ' : '') + (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + (m.talk ? '🗣️ ' : '') + m.name + (me ? ' (คุณ)' : '');
+    c.textContent = (muted ? '🔇 ' : '') + (m.host ? '👑 ' : '') + (s.current && s.current.by === m.id ? '🎤 ' : '') + (m.talk ? '🗣️ ' : '') + (m.cam ? '📷 ' : '') + m.name + (me ? ' (คุณ)' : '');
     if (me) { c.style.cursor = 'default'; if (m.talk) c.title = 'เปิดไมค์คุยอยู่'; }
     else {
       c.title = muted ? 'ปิดเสียงคนนี้อยู่ — กดเพื่อเปิดเสียง' : 'กดเพื่อปิดเสียงคนนี้ (เฉพาะในเครื่องคุณ)';
@@ -1791,6 +1951,10 @@ function enterRoomUI() {
 function leaveRoom() {
   teardownTalk();
   setTalkUI();
+  teardownCam();
+  setCamUI();
+  for (const c of Room.cams.values()) try { c.call.close(); } catch (e) {}
+  Room.cams.clear();
   Room.muted.clear();
   for (const c of Room.calls.values()) try { c.close(); } catch (e) {}
   for (const v of Room.voices.values()) { try { v.call.close(); } catch (e) {} v.a.srcObject = null; if (v.src) try { v.src.disconnect(); } catch (e) {} }
@@ -1798,6 +1962,7 @@ function leaveRoom() {
   const p = Room.peer, wasIn = Room.inRoom;
   Object.assign(Room, { inRoom: false, isHost: false, code: '', peer: null, myId: '', hostConn: null, offset: 0, s: null, lastEid: null, pongWait: null });
   if (p) try { p.destroy(); } catch (e) {}
+  renderCams();
   if (!wasIn) return;
   if (yt && yt.stopVideo) yt.stopVideo();
   $('#roomIn').style.display = 'none'; $('#roomOut').style.display = '';
