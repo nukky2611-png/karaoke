@@ -56,6 +56,14 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:1440
 .now .title{font-weight:500;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .now .tag{font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted);flex:none}
 .transport{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+/* full screen singing view: the stage fills the screen, controls stay in a slim bar underneath */
+#stageCard.fs{position:fixed;inset:0;z-index:1000;margin:0;max-width:none;width:100vw;height:100vh;height:100dvh;
+  border:0;border-radius:0;padding:8px 12px 10px;background:#000;display:flex;flex-direction:column}
+#stageCard.fs .stage{flex:1;min-height:0;aspect-ratio:auto;width:100%;border:0;border-radius:6px}
+#stageCard.fs .now{margin:8px 2px 4px}
+#stageCard.fs .ly-cur{font-size:clamp(26px,4.8vw,80px)}
+#stageCard.fs .ly-next{font-size:clamp(16px,2.8vw,44px)}
+body.has-fs{overflow:hidden}
 .seek{display:flex;align-items:center;gap:10px;flex:1;min-width:220px}
 .time{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);min-width:44px;text-align:center}
 
@@ -123,7 +131,7 @@ select{width:100%;background:#191534;color:var(--text);border:1px solid var(--li
 .recs audio{width:100%;height:36px;margin-top:6px}
 .recs a{color:var(--cyan);font-size:13px}
 .kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 6px;font-size:11px;color:var(--text);margin:0 2px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#241f48;border:1px solid #4a438a;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:9;max-width:90vw;font-size:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:#241f48;border:1px solid #4a438a;padding:10px 16px;border-radius:12px;opacity:0;transition:.25s;pointer-events:none;z-index:1001;max-width:90vw;font-size:14px}
 .toast.show{opacity:1;transform:translateX(-50%)}
 /* youtube */
 .ytwrap{position:absolute;inset:0;display:none;background:#000}
@@ -174,7 +182,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 <div class="layout">
   <!-- LEFT -->
   <div class="col">
-    <div class="card">
+    <div class="card" id="stageCard">
       <div class="stage" id="stage">
         <canvas id="viz"></canvas>
         <video id="player" playsinline></video>
@@ -197,6 +205,7 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
           <input type="range" id="seek" min="0" max="1000" value="0">
           <span class="time" id="tDur">0:00</span>
         </div>
+        <button class="btn round" id="btnFull" title="เต็มจอ (F)">⛶</button>
       </div>
     </div>
 
@@ -299,6 +308,12 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 
     <div class="card">
       <h2>🎙️ ไมโครโฟน <small id="latency"></small></h2>
+      <div class="sub" style="margin-top:0">โหมดไมค์ตอนร้อง</div>
+      <div class="chips" id="micMode" style="margin:6px 0 4px">
+        <button class="chip" data-mode="stage">🎧 ได้ยินเสียงตัวเอง + เอฟเฟกต์</button>
+        <button class="chip" data-mode="quiet">🔇 ไม่ได้ยินเสียงตัวเอง (ไม่มีเสียงสะท้อน)</button>
+      </div>
+      <p class="hint" id="micModeHint" style="margin:4px 0 12px"></p>
       <div class="row">
         <button class="btn primary" id="btnMic" style="flex:1">เปิดไมค์</button>
         <button class="btn" id="btnMute" disabled>🔇 ปิดเสียงไมค์</button>
@@ -497,7 +512,9 @@ const PRESETS = {
   'เสียงการ์ตูน': { voiceKey: 7, echoMix: 0.05, revMix: 0.15, revSize: 1.2 },
   'เสียงยักษ์': { voiceKey: -6, echoMix: 0.1, revMix: 0.35, revSize: 3 },
 };
-const state = { key: 0, tempo: 1, musicVol: 1, vocalCut: false, fx: { ...FX_DEFAULT }, micMuted: false };
+// monitor: true = hear your own voice (with effects) on the speakers; false = echo-free, you don't hear yourself
+const state = { key: 0, tempo: 1, musicVol: 1, vocalCut: false, fx: { ...FX_DEFAULT }, micMuted: false, monitor: true };
+try { state.monitor = localStorage.getItem('karaoke-monitor') !== '0'; } catch (e) {}
 try {
   const saved = JSON.parse(localStorage.getItem('karaoke-settings') || 'null');
   if (saved) { Object.assign(state.fx, saved.fx || {}); if (typeof saved.musicVol === 'number') state.musicVol = saved.musicVol; }
@@ -631,7 +648,13 @@ function buildGraph() {
 
   N.micVol = gain(1);
   N.micMute = gain(1);
-  N.micBus.connect(N.micVol).connect(N.micMute).connect(N.master);
+  N.micBus.connect(N.micVol).connect(N.micMute);
+  // monitor = your own voice on your speakers; in the echo-free mode it is off, but the
+  // recording still gets the voice through recVoice
+  N.monitor = gain(state.monitor ? 1 : 0);
+  N.micMute.connect(N.monitor).connect(N.master);
+  N.recVoice = gain(state.monitor ? 0 : 1);
+  N.micMute.connect(N.recVoice).connect(N.recDest);
   // the processed voice (with effects) that is sent to everyone in an online room
   N.voiceOut = ctx.createMediaStreamDestination();
   N.micMute.connect(N.voiceOut);
@@ -703,7 +726,10 @@ async function startMic() {
     await ensureAudio();
     stopMic();
     const devId = $('#micSelect').value;
-    const audio = { echoCancellation: false, autoGainControl: false, noiseSuppression: !!state.fx.noise, latency: 0, channelCount: 1 };
+    // "hear yourself" mode: raw mic for the best singing sound (use headphones);
+    // echo-free mode: the browser removes the speakers' sound from the mic, like the talk mic
+    const quiet = !state.monitor;
+    const audio = { echoCancellation: quiet, autoGainControl: quiet, noiseSuppression: quiet || !!state.fx.noise, latency: 0, channelCount: 1 };
     if (devId && devId.length > 5) audio.deviceId = { exact: devId };
     micStream = await navigator.mediaDevices.getUserMedia({ audio });
     micSrc = ctx.createMediaStreamSource(micStream);
@@ -714,7 +740,7 @@ async function startMic() {
     await listMics();
     const track = micStream.getAudioTracks()[0];
     if (track) $('#micSelect').value = track.getSettings().deviceId || $('#micSelect').value;
-    toast('เปิดไมค์แล้ว — ลองพูดดู 🎤');
+    toast(state.monitor ? 'เปิดไมค์แล้ว — ลองพูดดู 🎤' : 'เปิดไมค์แล้ว (โหมดไม่ได้ยินเสียงตัวเอง) — ดูระดับเสียงเข้าที่แถบด้านล่าง 🎤');
   } catch (e) {
     console.error(e);
     if (e.name === 'OverconstrainedError' && $('#micSelect').value) { $('#micSelect').value = ''; return startMic(); }
@@ -728,6 +754,21 @@ async function startMic() {
     toast('เปิดไมค์ไม่ได้: ' + (why || e.message), 9000);
   }
 }
+/* singing mic mode */
+function setMicMode(monitor, announce) {
+  state.monitor = monitor;
+  try { localStorage.setItem('karaoke-monitor', monitor ? '1' : '0'); } catch (e) {}
+  $$('#micMode .chip').forEach(c => c.classList.toggle('active', (c.dataset.mode === 'stage') === monitor));
+  $('#micModeHint').textContent = monitor
+    ? 'ได้ยินเสียงร้องของตัวเองพร้อมเสียงก้อง / เอคโค่ เหมือนร้องคาราโอเกะจริง — ควรใส่หูฟัง ไม่งั้นเสียงจากลำโพงจะย้อนเข้าไมค์จนหอน'
+    : 'ไม่ได้ยินเสียงตัวเองจากลำโพง และระบบตัดเสียงสะท้อนให้ ร้องผ่านลำโพงได้ไม่หอน — เพื่อนในห้องและไฟล์อัดเสียงยังได้ยินเสียงคุณพร้อมเอฟเฟกต์ตามปกติ';
+  if (N.monitor) { setP(N.monitor.gain, monitor ? 1 : 0); setP(N.recVoice.gain, monitor ? 0 : 1); }
+  if (!announce) return;
+  if (micStream) startMic(); // re-open the mic with the matching echo cancellation setting
+  else toast(monitor ? '🎧 โหมดได้ยินเสียงตัวเอง — กด “เปิดไมค์” เพื่อเริ่มร้อง' : '🔇 โหมดไม่ได้ยินเสียงตัวเอง — กด “เปิดไมค์” เพื่อเริ่มร้อง');
+}
+$$('#micMode .chip').forEach(c => { c.onclick = () => setMicMode(c.dataset.mode === 'stage', true); });
+setMicMode(state.monitor, false);
 function stopMic() {
   if (micSrc) { try { micSrc.disconnect(); } catch (e) {} micSrc = null; }
   if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
@@ -1121,6 +1162,37 @@ $('#btnPrev').onclick = () => {
   if (Room.inRoom) return roomCtl('seek', 0);
   if (P.time() > 3 || current <= 0) P.seek(0); else loadTrack(current - 1, true);
 };
+/* full screen singing view */
+function setFsClass(on) {
+  $('#stageCard').classList.toggle('fs', on);
+  document.body.classList.toggle('has-fs', on);
+  $('#btnFull').textContent = on ? '✕' : '⛶';
+  $('#btnFull').title = on ? 'ออกจากเต็มจอ (F / Esc)' : 'เต็มจอ (F)';
+  // in real full screen only the stage card is drawn, so messages must live inside it
+  (on ? $('#stageCard') : document.body).appendChild($('#toast'));
+}
+async function toggleFull() {
+  const el = $('#stageCard');
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    return;
+  }
+  if (el.classList.contains('fs')) { setFsClass(false); return; } // window-filling fallback
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (req) {
+    try {
+      await req.call(el, { navigationUI: 'hide' });
+      try { await screen.orientation.lock('landscape'); } catch (e) {} // phones: turn sideways
+      return;
+    } catch (e) {}
+  }
+  setFsClass(true); // e.g. iPhone: no element full screen, so fill the browser window instead
+}
+document.addEventListener('fullscreenchange', () => setFsClass(!!document.fullscreenElement));
+document.addEventListener('webkitfullscreenchange', () => setFsClass(!!document.webkitFullscreenElement));
+$('#btnFull').onclick = toggleFull;
+$('#stage').addEventListener('dblclick', toggleFull);
+
 video.addEventListener('play', () => { if (!isYT()) $('#btnPlay').textContent = '⏸'; });
 video.addEventListener('pause', () => { if (!isYT()) $('#btnPlay').textContent = '▶'; });
 video.addEventListener('ended', () => { if (!isYT() && current < playlist.length - 1) loadTrack(current + 1, true); });
@@ -1693,7 +1765,7 @@ setTimeout(() => { // after the whole script has loaded (toast is defined furthe
 }, 0);
 
 /* ---------- recording ---------- */
-let rec = null, recChunks = [], recStart = 0, recTab = null;
+let rec = null, recChunks = [], recStart = 0, recTab = null, recMix = null;
 // YouTube audio never reaches Web Audio, so for YouTube we record the tab's own sound instead:
 // it already mixes the YouTube music, the singer's voice with effects, and (in a room) the other singers.
 async function captureTabAudio() {
@@ -1728,6 +1800,13 @@ async function toggleRec() {
   }
   await ensureAudio();
   if (!stream) stream = N.recDest.stream;
+  else if (!state.monitor) {
+    // echo-free mode: your voice is not on the speakers, so the tab sound has only the music — add the voice here
+    const mix = ctx.createMediaStreamDestination(), src = ctx.createMediaStreamSource(stream);
+    src.connect(mix); N.micMute.connect(mix);
+    recMix = { mix, src };
+    stream = mix.stream;
+  }
   const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
   try { rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 192000 } : undefined); }
   catch (e) { stopRecTab(); toast('เบราว์เซอร์นี้อัดเสียงไม่ได้'); return; }
@@ -1759,7 +1838,10 @@ async function toggleRec() {
   else if (recTab) toast('● กำลังอัดเสียงเพลง + เสียงร้อง — กด ■ หยุดอัด เมื่อร้องจบ', 4000);
   $('#btnRec').classList.add('on'); $('#btnRec').textContent = '■ หยุดอัด';
 }
-function stopRecTab() { if (recTab) { recTab.getTracks().forEach(t => t.stop()); recTab = null; } }
+function stopRecTab() {
+  if (recMix) { try { recMix.src.disconnect(); N.micMute.disconnect(recMix.mix); } catch (e) {} recMix = null; }
+  if (recTab) { recTab.getTracks().forEach(t => t.stop()); recTab = null; }
+}
 $('#btnRec').onclick = toggleRec;
 
 /* ---------- keyboard ---------- */
@@ -1771,6 +1853,8 @@ window.addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') setKey(state.key - 1);
   else if (e.key === 'm' || e.key === 'M') toggleMute();
   else if (e.key === 'r' || e.key === 'R') toggleRec();
+  else if (e.key === 'f' || e.key === 'F') toggleFull();
+  else if (e.key === 'Escape' && $('#stageCard').classList.contains('fs') && !document.fullscreenElement) setFsClass(false);
 });
 
 /* ---------- toast ---------- */
