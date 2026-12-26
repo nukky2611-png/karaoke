@@ -986,10 +986,29 @@ async function ytSearch(q) {
   const query = $('#ytKaraoke').checked && !/karaoke|คาราโอเกะ/i.test(q) ? q + ' คาราโอเกะ' : q;
   const box = $('#ytRes');
   box.innerHTML = '<div class="empty">กำลังค้นหา…</div>';
-  const showErr = msg => { box.innerHTML = ''; const d = document.createElement('div'); d.className = 'empty'; d.textContent = '⚠️ ' + msg; box.appendChild(d); };
+  // when search is down people can still sing: open YouTube, copy the link, paste it in the same box
+  const showErr = msg => {
+    box.innerHTML = '';
+    const d = document.createElement('div'); d.className = 'empty'; d.style.gridColumn = '1 / -1'; d.textContent = '⚠️ ' + msg;
+    const tip = document.createElement('div'); tip.style.marginTop = '8px';
+    tip.textContent = 'ระหว่างนี้ร้องได้ปกติ: กดปุ่มด้านล่างเพื่อหาเพลงใน YouTube → คัดลอกลิงก์ → วางในช่องค้นหาแล้วกด “ค้นหา”';
+    const row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'margin-top:10px;justify-content:center';
+    const a = document.createElement('a'); a.className = 'btn primary'; a.style.textDecoration = 'none'; a.target = '_blank'; a.rel = 'noopener';
+    a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(query); a.textContent = '▶ หาเพลงนี้ใน YouTube';
+    row.appendChild(a);
+    if (!IN_GAS) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = '🔑 ใช้ API Key ของตัวเอง';
+      b.onclick = () => { $('#ytKeyBox').style.display = ''; $('#ytKey').focus(); };
+      row.appendChild(b);
+    }
+    d.append(tip, row); box.appendChild(d);
+  };
   let items;
   try {
-    items = IN_GAS ? await gasSearch(query) : SEARCH_API ? await apiSearch(query) : await keySearch(query, key);
+    if (IN_GAS) items = await gasSearch(query);
+    else if (!SEARCH_API) items = await keySearch(query, key);
+    else try { items = await apiSearch(query); }
+    catch (e) { if (!key) throw e; items = await keySearch(query, key); } // shared search is down: use this person's own key
   } catch (e) { showErr(e.message || 'ค้นหาไม่ได้ — เช็คอินเทอร์เน็ต'); return; }
   box.innerHTML = '';
   if (!items.length) { box.innerHTML = '<div class="empty">ไม่พบผลลัพธ์</div>'; return; }
@@ -1016,11 +1035,13 @@ const GAS = (() => {
 })();
 const IN_GAS = !!GAS;
 // Outside Apps Script (GitHub Pages / local) search through the Apps Script web app's JSON API.
-const SEARCH_API = 'https://script.google.com/macros/s/AKfycbykMhuCO0-0Pr9ZANMHLnVSvHVy9DfmiC6x5RPjlffF1LqD4EF5Qz6XjUnxI9rdN2e7/exec';
+const SEARCH_API = 'https://script.google.com/macros/s/AKfycbxXEkAnuHeVirLB-r-D2mRs4rBNOnRW7T1zcmd-gCKjFshKwRevGdJmrxBJg96yu0Jo/exec';
 async function apiSearch(query) {
   let j;
   try { j = await (await fetch(SEARCH_API + '?q=' + encodeURIComponent(query))).json(); }
-  catch (e) { throw new Error('ค้นหาไม่ได้ — เช็คอินเทอร์เน็ต'); }
+  catch (e) { // a deleted / closed Apps Script deployment also ends up here (its error page can't be read by the browser)
+    throw new Error(navigator.onLine === false ? 'ค้นหาไม่ได้ — เครื่องนี้ไม่ได้ต่ออินเทอร์เน็ต' : 'ระบบค้นหาบน Google Apps Script ไม่ตอบ (เจ้าของแอปต้องเช็คว่ายังเปิดใช้งานอยู่)');
+  }
   if (j.error) throw new Error(/quota/i.test(j.error) ? 'โควต้าค้นหาวันนี้หมดแล้ว (รีเซ็ตทุกวัน) — ระหว่างนี้วางลิงก์ YouTube แทนได้' : 'ค้นหาไม่ได้: ' + j.error);
   return j.items || [];
 }
