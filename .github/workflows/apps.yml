@@ -1,0 +1,129 @@
+name: Build apps
+
+# Builds karaoke.apk (Android) and Karaoke-Setup.exe (Windows) and puts both on the Releases page.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - 'desktop/**'
+      - '.github/workflows/apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: build-apps
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build APK
+        env:
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          VERSION: ${{ github.run_number }}
+        run: |
+          if [ -z "$ANDROID_KEY" ]; then
+            echo "::error::Secret ANDROID_KEY is missing. Add it in Settings > Secrets and variables > Actions, then run this again."
+            exit 1
+          fi
+          set +e
+          bash android/build.sh > build.log 2>&1
+          code=$?
+          cat build.log
+          if [ $code -ne 0 ]; then
+            msg="$(tail -c 3000 build.log)"
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/}"; msg="${msg//$'\n'/'%0A'}"
+            echo "::error::$msg"
+          fi
+          exit $code
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: android/out/karaoke.apk
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build installer
+        run: |
+          set +e
+          ( npm install --no-audit --no-fund && npm version --no-git-tag-version --allow-same-version "1.${{ github.run_number }}.0" && npm run build ) > build.log 2>&1
+          code=$?
+          cat build.log
+          if [ $code -ne 0 ]; then
+            msg="$(tail -c 3000 build.log)"
+            msg="${msg//'%'/'%25'}"; msg="${msg//$'\r'/}"; msg="${msg//$'\n'/'%0A'}"
+            echo "::error::$msg"
+          fi
+          exit $code
+      - name: Open the finished app and check it
+        shell: pwsh
+        run: |
+          $env:SMOKE_FILE = Join-Path $PWD 'smoke.json'
+          $p = Start-Process -FilePath 'dist\win-unpacked\Karaoke.exe' -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill() }
+          $r = if (Test-Path smoke.json) { (Get-Content smoke.json -Raw) -replace '\s+', ' ' } else { 'the app did not start' }
+          if ($p.ExitCode -eq 0) { "::notice::Windows app check: $r" } else { "::error::Windows app check failed: $r"; exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: desktop/dist/Karaoke-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: files
+          merge-multiple: true
+      - name: Put both files on the Releases page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v1.${{ github.run_number }}
+        run: |
+          gh release delete "$TAG" --yes --cleanup-tag 2>/dev/null || true
+          gh release create "$TAG" files/karaoke.apk files/Karaoke-Setup.exe --target "$GITHUB_SHA" --latest \
+            --title "Karaoke $TAG" --notes "Android 8 or newer: karaoke.apk. Windows 10/11 (64-bit): Karaoke-Setup.exe."
+
+  android-check:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: android
+          path: files
+      - name: Turn on fast emulation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash android/smoke.sh files/karaoke.apk
