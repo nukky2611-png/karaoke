@@ -28,6 +28,8 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;margin:0 auto;
 .logo span.neon{background:linear-gradient(90deg,var(--pink),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
 .pill{margin-left:auto;font-size:13px;color:var(--muted);border:1px solid var(--line);padding:6px 12px;border-radius:999px;background:#120f24}
 .pill b{color:var(--green);font-weight:500}
+.getapp{display:flex;gap:8px;flex-wrap:wrap}
+.getapp .btn{text-decoration:none;font-size:13px;padding:6px 12px}
 /* use the whole browser width: the karaoke screen grows with the window, the side panel stays readable */
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:16px;padding:0 20px 24px;margin:0 auto}
 @media (min-width:1700px){.layout{grid-template-columns:minmax(0,1fr) 430px}}
@@ -40,6 +42,7 @@ header{display:flex;align-items:center;gap:12px;padding:14px 20px;margin:0 auto;
 /* stage */
 .stage{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;border:1px solid #000;
   max-height:calc(100vh - 200px);min-height:220px;margin:0 auto} /* on wide screens keep the play controls on screen */
+@media (max-width:700px){.stage{min-height:0;width:100%}.placeholder .big{font-size:18px}} /* phones: a minimum height would push the 16:9 stage past the screen edge */
 .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%}
 .stage video{object-fit:contain;display:none}
 .stage.is-video video{display:block}
@@ -190,6 +193,10 @@ input[type=text]:focus,input[type=password]:focus{border-color:var(--pink)}
 <body>
 <header>
   <div class="logo"><div class="mic">🎤</div><span>ร้องสด <span class="neon">KARAOKE</span></span></div>
+  <div class="getapp" id="getApp" style="display:none">
+    <a class="btn" id="getAndroid" href="https://github.com/nukky2611-png/karaoke/releases/latest/download/karaoke.apk">📱 แอป Android</a>
+    <a class="btn" id="getWindows" href="https://github.com/nukky2611-png/karaoke/releases/latest/download/Karaoke-Setup.exe">🖥️ แอป Windows</a>
+  </div>
   <div class="pill" id="status">ระบบเสียง: <b>ยังไม่เริ่ม</b> — กดเล่นเพลงหรือเปิดไมค์</div>
 </header>
 <div class="banner" id="fileWarn" style="display:none"><div class="warn" style="font-size:14px">⚠️ ตอนนี้เปิดแอปแบบไฟล์ — เบราว์เซอร์จะ<b>บล็อกไมค์และ YouTube</b> ให้ปิดหน้านี้ แล้วดับเบิลคลิกไฟล์ <b>“เปิดคาราโอเกะ.bat”</b> ในโฟลเดอร์ Karaoke App แทน</div></div>
@@ -778,7 +785,7 @@ async function startMic() {
     console.error(e);
     if (e.name === 'OverconstrainedError' && $('#micSelect').value) { $('#micSelect').value = ''; return startMic(); }
     const why = {
-      NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วตั้ง “ไมโครโฟน” เป็น “อนุญาต” และเช็ค Windows: Settings › Privacy & security › Microphone ให้เปิดการเข้าถึงไมค์',
+      NotAllowedError: IN_APP ? 'ไม่ได้รับอนุญาตให้ใช้ไมค์ — ' + ALLOW_HINT : 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วตั้ง “ไมโครโฟน” เป็น “อนุญาต” และเช็ค Windows: Settings › Privacy & security › Microphone ให้เปิดการเข้าถึงไมค์',
       NotFoundError: 'ไม่พบไมโครโฟน — เสียบไมค์แล้วลองใหม่ (หรือเช็คใน Windows Sound settings)',
       NotReadableError: 'ไมค์ถูกโปรแกรมอื่นใช้อยู่ (เช่น Zoom, Discord, LINE) — ปิดโปรแกรมนั้นแล้วลองใหม่',
       SecurityError: 'เบราว์เซอร์บล็อกไมค์ — เปิดแอปด้วย “เปิดคาราโอเกะ.bat”',
@@ -1034,6 +1041,18 @@ const GAS = (() => {
   return null;
 })();
 const IN_GAS = !!GAS;
+// the Android / Windows apps show this same page and add KaraokeApp to the browser name
+const IN_APP = /KaraokeApp\//.test(navigator.userAgent);
+const ALLOW_HINT = IN_APP && /Android/.test(navigator.userAgent) ? 'เปิดสิทธิ์ที่ ตั้งค่า › แอป › ร้องสด คาราโอเกะ › สิทธิ์'
+  : IN_APP ? 'เช็ค Windows: Settings › Privacy & security › Microphone / Camera' : 'กดไอคอน 🔒 ข้างช่อง URL แล้วกดอนุญาต';
+(() => {
+  const ua = navigator.userAgent, android = /Android/.test(ua), windows = /Windows/.test(ua);
+  if (IN_APP || IN_GAS || !(android || windows)) return; // no app for iPhone / Mac
+  $('#getApp').style.display = '';
+  if (android) $('#getWindows').style.display = 'none';
+  $('#getAndroid').onclick = () => { if (android) toast('โหลดเสร็จแล้วกดเปิดไฟล์ karaoke.apk — ถ้าเครื่องถาม ให้กดอนุญาตติดตั้งแอปจากเบราว์เซอร์นี้', 8000); };
+  $('#getWindows').onclick = () => toast('โหลดเสร็จแล้วเปิดไฟล์ Karaoke-Setup.exe — ถ้า Windows เตือน กด More info › Run anyway', 8000);
+})();
 // Outside Apps Script (GitHub Pages / local) search through the Apps Script web app's JSON API.
 const SEARCH_API = 'https://script.google.com/macros/s/AKfycbxXEkAnuHeVirLB-r-D2mRs4rBNOnRW7T1zcmd-gCKjFshKwRevGdJmrxBJg96yu0Jo/exec';
 async function apiSearch(query) {
@@ -1666,7 +1685,7 @@ async function startTalk() {
     updateTalkCalls();
     toast(amSinger() && micStream ? '🗣️ เปิดไมค์คุยแล้ว — ระหว่างที่คุณร้อง ระบบใช้ไมค์ร้องหลักแทน' : '🗣️ เปิดไมค์คุยแล้ว — เพื่อนในห้องได้ยินคุณ (ไม่มีเสียงสะท้อนกลับ)', 4500);
   } catch (e) {
-    const why = { NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วอนุญาตไมโครโฟน', NotFoundError: 'ไม่พบไมโครโฟน',
+    const why = { NotAllowedError: 'ไม่ได้รับอนุญาตให้ใช้ไมค์ — ' + ALLOW_HINT, NotFoundError: 'ไม่พบไมโครโฟน',
       NotReadableError: 'ไมค์ถูกโปรแกรมอื่นใช้อยู่' }[e.name];
     toast('เปิดไมค์คุยไม่ได้: ' + (why || e.message), 7000);
   }
@@ -1759,7 +1778,7 @@ async function startCam() {
     navigator.mediaDevices.enumerateDevices()
       .then(d => { $('#btnCamFlip').style.display = Room.cam && d.filter(x => x.kind === 'videoinput').length > 1 ? '' : 'none'; }).catch(() => {});
   } catch (e) {
-    const why = { NotAllowedError: 'ไม่ได้รับอนุญาต — กดไอคอน 🔒 ข้างช่อง URL แล้วอนุญาตกล้อง', NotFoundError: 'ไม่พบกล้อง',
+    const why = { NotAllowedError: 'ไม่ได้รับอนุญาตให้ใช้กล้อง — ' + ALLOW_HINT, NotFoundError: 'ไม่พบกล้อง',
       NotReadableError: 'กล้องถูกโปรแกรมอื่นใช้อยู่ (เช่น Zoom / LINE)' }[e.name];
     toast('เปิดกล้องไม่ได้: ' + (why || e.message), 7000);
   }
