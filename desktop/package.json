@@ -1,0 +1,30 @@
+{
+  "name": "karaoke-desktop",
+  "productName": "Karaoke",
+  "version": "1.0.0",
+  "description": "Karaoke for Windows",
+  "author": "nukky2611-png",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "build": "electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.nukky2611png.karaoke",
+    "files": ["main.js", "offline.html"],
+    "win": {
+      "icon": "build/icon.png",
+      "artifactName": "Karaoke-Setup.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "shortcutName": "ร้องสด คาราโอเกะ"
+    }
+  }
+}
